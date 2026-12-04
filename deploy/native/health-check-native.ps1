@@ -1,6 +1,6 @@
 # Every 10 minutes: confirm the server answers AND still demands a password; restart if down; keep Funnel on.
-param([int]$Port = 8000)
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
+$Port = [int]((Select-String -Path "$root\config.yaml" -Pattern "^port:\s*(\d+)").Matches[0].Groups[1].Value)
 $log = "$root\logs\health.log"
 function Log($m) { "$(Get-Date -Format s) $m" | Add-Content $log }
 try { $code = (Invoke-WebRequest "http://127.0.0.1:$Port/" -UseBasicParsing -TimeoutSec 20).StatusCode }
@@ -8,7 +8,7 @@ catch { $code = if ($_.Exception.Response) { [int]$_.Exception.Response.StatusCo
 switch ($code) {
     401 { Log "OK (auth enforced)" }
     200 { Log "ALERT: site answered WITHOUT asking for a password" }
-    0   { Log "DOWN - restarting server task"; Stop-ScheduledTask "SillyTavern Server" -ErrorAction SilentlyContinue; Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess -Force -ErrorAction SilentlyContinue }; Start-ScheduledTask "SillyTavern Server" }
+    0   { Log "DOWN - restarting server task"; Stop-ScheduledTask "SillyTavern Server" -ErrorAction SilentlyContinue; Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | ForEach-Object { $p = Get-Process -Id $_.OwningProcess -ErrorAction SilentlyContinue; if ($p -and $p.ProcessName -eq "node") { Stop-Process -Id $p.Id -Force } }; Start-ScheduledTask "SillyTavern Server" }
     default { Log "WARN http $code" }
 }
 $ts = "$env:ProgramFiles\Tailscale\tailscale.exe"
