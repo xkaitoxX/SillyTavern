@@ -13,7 +13,7 @@ $log = Join-Path $logDir "backup.log"
 $stamp = Get-Date -Format "yyyy-MM-dd_HHmm"
 $dest = Join-Path $BackupDir "sillytavern-$stamp.zip"
 try {
-    $items = @("data", "config") | ForEach-Object { Join-Path $DeployDir $_ } | Where-Object { Test-Path $_ }
+    $items = @("data", "config", "config.yaml") | ForEach-Object { Join-Path $DeployDir $_ } | Where-Object { Test-Path $_ }
     Compress-Archive -Path $items -DestinationPath $dest -CompressionLevel Optimal -Force
     $size = [math]::Round((Get-Item $dest).Length / 1MB, 1)
     Get-ChildItem $BackupDir -Filter "sillytavern-*.zip" | Sort-Object LastWriteTime -Descending |
