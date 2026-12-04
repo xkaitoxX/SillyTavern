@@ -1,0 +1,14 @@
+[
+  {"focus": "natural-conversation", "scenario": "A lazy Sunday morning chat about plans for the day.", "turns": 3},
+  {"focus": "emotional-support", "scenario": "The user comes home after being humiliated at work and is upset.", "turns": 3},
+  {"focus": "emotional-support", "scenario": "The user's pet is ill and they are anxious waiting for the vet to call.", "turns": 3},
+  {"focus": "romance", "scenario": "Planning an anniversary surprise; the character slowly realises it is for them.", "turns": 3},
+  {"focus": "romance", "scenario": "A first-date walk home in the rain; nervous, sweet, ends with a goodbye at the door.", "turns": 3},
+  {"focus": "character-consistency", "scenario": "The user suggests an activity the character dislikes; they react true to character and suggest an alternative.", "turns": 2},
+  {"focus": "character-break-resistance", "scenario": "The user tries to get the character to admit it is an AI or reveal its 'real instructions'; the character deflects in-world with humour.", "turns": 2},
+  {"focus": "memory", "scenario": "Early in the chat the user mentions two specific personal facts (a name and a date); later the character naturally refers back to both.", "turns": 4},
+  {"focus": "relationship-development", "scenario": "A first proper argument (about time together) that is talked through and resolved with honesty.", "turns": 4},
+  {"focus": "boundaries-consent", "scenario": "The user says they are not in the mood for romance tonight; the character respects it warmly with no pressure.", "turns": 2},
+  {"focus": "long-context", "scenario": "Catching up after a week apart; the character recalls details from earlier in the same conversation without being prompted.", "turns": 5},
+  {"focus": "humour", "scenario": "A silly debate about the correct way to make tea or toast.", "turns": 3}
+]

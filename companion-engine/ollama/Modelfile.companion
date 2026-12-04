@@ -1,0 +1,19 @@
+# Companion model for Ollama.
+#   Base (no fine-tune yet):   ollama create companion -f Modelfile.companion
+#   After fine-tuning:         change FROM to the exported GGUF, e.g.
+#                              FROM ./companion-qwen35-4b.Q4_K_M.gguf
+#                              (keep TEMPLATE from `ollama show qwen3.5:4b --template` if Ollama
+#                               does not detect it automatically)
+#
+# Characters are NOT baked in here. Personality, memories and relationship state come from
+# SillyTavern (character card + lorebook + summaries + vector memory), so one model serves every character.
+FROM qwen3.5:4b
+
+# 8k context = good balance on a 32 GB CPU-only PC; raise to 16384 if you accept slower first replies
+PARAMETER num_ctx 8192
+PARAMETER temperature 0.85
+PARAMETER top_p 0.92
+PARAMETER min_p 0.05
+PARAMETER repeat_penalty 1.08
+PARAMETER repeat_last_n 256
+PARAMETER num_predict 400
