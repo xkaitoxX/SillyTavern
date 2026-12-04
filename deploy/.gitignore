@@ -1,0 +1,9 @@
+# Private runtime data - never commit
+data/
+st-backups/
+plugins/
+extensions/
+logs/
+.env
+config/*
+!config/config.yaml

@@ -1,0 +1,45 @@
+# Private SillyTavern deployment (Kaito)
+# Works unchanged on the Windows PC (Docker Desktop) and later on a Linux VPS (Hetzner).
+# Upstream code is untouched; everything custom lives in this deploy/ folder.
+#
+# Start:   docker compose up -d --build      (run inside this deploy/ folder)
+# Logs:    docker compose logs -f
+# Stop:    docker compose down               (data in ./data is kept)
+
+services:
+  sillytavern:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: sillytavern-private:local
+    container_name: sillytavern
+    hostname: sillytavern
+    environment:
+      - NODE_ENV=production
+      - FORCE_COLOR=1
+      - TZ=${TZ:-Europe/London}
+    # Bound to localhost only: the PC/VPS never exposes port 8000 to the LAN or internet.
+    # Public HTTPS access goes through Tailscale Funnel (or Caddy on the VPS), which connects to 127.0.0.1:8000.
+    ports:
+      - "127.0.0.1:${ST_PORT:-8000}:8000"
+    # Lets the container reach Ollama on the host as http://host.docker.internal:11434 (optional fallback model)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - "./config:/home/node/app/config"
+      - "./data:/home/node/app/data"
+      - "./plugins:/home/node/app/plugins"
+      - "./extensions:/home/node/app/public/scripts/extensions/third-party"
+      - "./st-backups:/home/node/app/backups"
+    healthcheck:
+      test: ["CMD", "node", "src/healthcheck.js"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"

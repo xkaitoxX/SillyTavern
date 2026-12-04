@@ -60,3 +60,6 @@ replit.nix
 # -- Logs & Temp ---
 *.log
 **/tmp
+
+# --- Private deployment (runtime data must never be baked into the image) ---
+/deploy
