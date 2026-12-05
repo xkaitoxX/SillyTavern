@@ -191,7 +191,7 @@ function enqueue(root, id) {
 
 export async function init(router) {
     router.post('/create', (req, res) => {
-        const { title, model, ollamaUrl, target } = req.body || {};
+        const { title, model, ollamaUrl, target, targetLabel } = req.body || {};
         if (!/^https?:\/\/[^\s]+$/i.test(String(ollamaUrl || ''))) return res.status(400).send('Invalid Ollama URL');
         const root = libRoot(req);
         const id = crypto.randomBytes(8).toString('hex');
@@ -200,7 +200,7 @@ export async function init(router) {
         const filesUrlPrefix = path.relative(req.user.directories.root, filesDir).split(path.sep).join('/') + '/';
         writeState(root, id, {
             id, title: String(title || 'Untitled manga').slice(0, 100), model: String(model || 'qwen3.5:4b').slice(0, 80),
-            ollamaUrl: String(ollamaUrl).replace(/\/+$/, ''), target: target ? String(target).slice(0, 200) : null,
+            ollamaUrl: String(ollamaUrl).replace(/\/+$/, ''), target: target ? String(target).slice(0, 300) : null, targetLabel: String(targetLabel || '').slice(0, 120),
             status: 'uploading', total: 0, done: 0, created: Date.now(), filesDir, filesUrlPrefix, attached: false,
         });
         res.send({ id });

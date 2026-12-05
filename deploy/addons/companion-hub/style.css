@@ -248,3 +248,5 @@ body.ch-enabled.ch-manga-open #ch-manga {
   .ch-manga-form { grid-template-columns: 1fr; }
   .ch-drop { min-height: 150px; }
 }
+.ch-wait { color: #ffd36b; font-size: .88rem; }
+.ch-m-target-hint { opacity: .65; font-size: .8rem; }

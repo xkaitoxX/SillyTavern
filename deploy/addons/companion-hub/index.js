@@ -110,7 +110,8 @@ function buildShell() {
           </label>
           <div class="ch-manga-fields">
             <label>Title <input type="text" class="text_pole ch-m-title" maxlength="100" placeholder="e.g. My Manga - Volume 1"></label>
-            <label>Use it for <select class="text_pole ch-m-target"></select></label>
+            <label>Use it for <select class="text_pole ch-m-target"></select>
+              <small class="ch-m-target-hint"></small></label>
             <label>Reading mode <select class="text_pole ch-m-model">
               <option value="qwen3.5:4b">Fast (about 1 min per page)</option>
               <option value="qwen3.5:9b">Better reading of speech bubbles (about 2x slower)</option>
@@ -325,19 +326,55 @@ async function onAction(e) {
 /* ---------------- Manga Library ---------------- */
 
 const API = '/api/plugins/manga-library';
-const manga = { files: [], timer: null, available: true };
+const manga = { files: [], timer: null, available: true, jobs: [] };
 
 function showManga() {
     $('body').removeClass('ch-home-open').addClass('ch-manga-open');
     setActive('manga'); renderTop();
     const sel = $('#ch-manga .ch-m-target');
-    const cur = sel.val();
+    const chat = currentChatTarget();
     const chars = [...ctx().characters].sort((a, b) => String(a.name).localeCompare(b.name));
-    sel.html(`<option value="">All characters</option>` + chars.map(c => `<option value="${esc(c.avatar)}">${esc(c.name)} only</option>`).join(''));
-    const c = ctx();
-    sel.val(cur ?? (c.characterId !== undefined && !c.groupId ? c.characters[c.characterId].avatar : ''));
+    sel.html((chat ? `<option value="${esc(chat.value)}">This chat only - ${esc(chat.label)}</option>` : '')
+        + `<option value="">All characters (every chat)</option>`
+        + chars.map(c => `<option value="${esc(c.avatar)}">${esc(c.name)} only (all their one-to-one chats)</option>`).join(''));
+    sel.val(chat ? chat.value : '');
+    updateTargetHint();
     refreshJobs();
 }
+
+function currentChatTarget() {
+    const c = ctx();
+    const id = c.getCurrentChatId?.();
+    if (!id) return null;
+    if (c.groupId) {
+        const g = c.groups.find(x => String(x.id) === String(c.groupId));
+        return { value: `@chat:${id}`, label: `group "${g?.name || 'group'}" - every member can read it`, chatId: id };
+    }
+    const ch = c.characters[c.characterId];
+    return { value: `@chat:${id}`, label: `your chat with ${ch?.name || 'this character'}`, chatId: id };
+}
+
+function updateTargetHint() {
+    const v = String($('#ch-manga .ch-m-target').val() || '');
+    $('#ch-manga .ch-m-target-hint').text(
+        v.startsWith('@chat:') ? 'Only this conversation uses it. Add it to other chats later with one click - no re-reading.'
+            : v ? 'Used in this character\'s one-to-one chats (not in group chats - use "This chat" for groups).'
+                : 'Every character can use it, in every chat.');
+}
+
+function addToCurrentChat(job, quiet = false) {
+    const c = ctx();
+    if (!c.getCurrentChatId?.()) { toastr.info('Open a chat first, then press "Add to this chat".'); return false; }
+    c.chatMetadata.attachments ??= [];
+    if (!c.chatMetadata.attachments.some(a => a.url === job.output.url)) {
+        c.chatMetadata.attachments.push({ url: job.output.url, size: job.output.size, name: job.output.name, created: Date.now() });
+        c.saveMetadataDebounced();
+        if (!quiet) toastr.success(`"${job.title}" added to this chat${c.groupId ? ' - every character in the group can use it' : ''}.`);
+    } else if (!quiet) toastr.info('Already in this chat.');
+    return true;
+}
+
+const inCurrentChat = (job) => (ctx().chatMetadata?.attachments || []).some(a => a.url === job.output?.url);
 
 function bindManga() {
     const root = $('#ch-manga');
@@ -354,6 +391,11 @@ function bindManga() {
         .on('drop', (e) => setFiles(e.originalEvent.dataTransfer.files))
         .on('keydown', (e) => { if (e.key === 'Enter') input.trigger('click'); });
     root.find('.ch-m-start').on('click', startManga);
+    root.find('.ch-m-target').on('change', updateTargetHint);
+    root.on('click', '[data-addchat]', function () {
+        const job = manga.jobs.find(j => j.id === $(this).data('addchat'));
+        if (job && addToCurrentChat(job)) refreshJobs();
+    });
     root.on('click', '[data-job-act]', async function () {
         const act = $(this).data('job-act'), id = $(this).data('id');
         if (act === 'delete' && !confirm('Remove this from the list? The notes stay in your Data Bank.')) return;
@@ -385,7 +427,8 @@ async function startManga() {
         const ollamaUrl = ctx().textCompletionSettings?.server_urls?.ollama || 'http://127.0.0.1:11434';
         const res = await fetch(`${API}/create`, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({
             title: root.find('.ch-m-title').val() || manga.files[0].name, model: root.find('.ch-m-model').val(), ollamaUrl,
-            target: root.find('.ch-m-target').val() || null }) });
+            target: root.find('.ch-m-target').val() || null,
+            targetLabel: root.find('.ch-m-target option:selected').text() }) });
         if (!res.ok) throw new Error(await res.text());
         const { id } = await res.json();
         const total = manga.files.reduce((n, f) => n + f.size, 0);
@@ -405,6 +448,13 @@ async function startManga() {
 }
 
 function attachFinished(job) {
+    if (String(job.target || '').startsWith('@chat:')) {
+        if (ctx().getCurrentChatId?.() !== job.target.slice(6)) return false;     // added when that chat is opened
+        addToCurrentChat(job, true);
+        fetch(`${API}/attached/${job.id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+        toastr.success(`"${job.title}" is ready and added to this chat.`, 'Manga Library');
+        return true;
+    }
     const ext = ctx().extensionSettings;
     const att = { url: job.output.url, size: job.output.size, name: job.output.name, created: job.finishedAt || Date.now() };
     if (job.target) {
@@ -419,6 +469,7 @@ function attachFinished(job) {
     fetch(`${API}/attached/${job.id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
     const who = job.target ? (ctx().characters.find(c => c.avatar === job.target)?.name || 'the character') : 'all characters';
     toastr.success(`"${job.title}" is ready and added to the Data Bank for ${who}.`, 'Manga Library');
+    return true;
 }
 
 function fmtEta(job) {
@@ -438,13 +489,15 @@ async function refreshJobs() {
         if (res.status === 404) { manga.available = false; }
         else { manga.available = true; jobs = await res.json(); }
     } catch { /* offline */ }
-    for (const j of jobs) if (j.status === 'done' && !j.attached && j.output) { attachFinished(j); j.attached = true; }
+    manga.jobs = jobs;
+    for (const j of jobs) if (j.status === 'done' && !j.attached && j.output && attachFinished(j)) j.attached = true;
     const list = $('#ch-manga .ch-manga-jobs');
     if (!manga.available) list.html('<div class="ch-empty" style="display:block">The Manga Library server part isn\'t switched on yet (server plugins disabled).</div>');
     else if (!jobs.length) list.html('<div class="ch-empty" style="display:block">Nothing yet - add your first manga above.</div>');
     else list.html(jobs.map(j => {
         const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
-        const who = j.target ? (ctx().characters.find(c => c.avatar === j.target)?.name || 'one character') : 'All characters';
+        const who = j.targetLabel || (j.target ? (ctx().characters.find(c => c.avatar === j.target)?.name || 'one character') : 'All characters');
+        const pending = j.status === 'done' && !j.attached && String(j.target || '').startsWith('@chat:');
         const label = { uploading: 'Uploading', queued: 'Queued', running: 'Reading', summarising: 'Summarising', done: 'Ready', error: 'Error', cancelled: 'Cancelled' }[j.status] || j.status;
         const busy = ['queued', 'running', 'summarising'].includes(j.status);
         return `<div class="ch-job ch-job-${esc(j.status)}">
@@ -452,7 +505,12 @@ async function refreshJobs() {
           <div class="ch-job-sub">${esc(who)} · ${j.total ? `${j.done}/${j.total} pages` : ''} ${esc(fmtEta(j))}${j.error ? ` · ${esc(j.error)}` : ''}</div>
           ${busy || j.status === 'cancelled' ? `<div class="ch-bar"><i style="width:${pct}%"></i></div>` : ''}
           <div class="ch-job-acts">
-            ${j.status === 'done' ? `<a class="menu_button" href="/${esc(j.output.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> View notes</a><span class="ch-ok"><i class="fa-solid fa-check"></i> In Data Bank</span>` : ''}
+            ${j.status === 'done' ? `<a class="menu_button" href="/${esc(j.output.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> View notes</a>` : ''}
+            ${j.status === 'done' && ctx().getCurrentChatId?.() ? (inCurrentChat(j)
+                ? '<span class="ch-ok"><i class="fa-solid fa-check"></i> In this chat</span>'
+                : `<button class="menu_button" data-addchat="${esc(j.id)}"><i class="fa-solid fa-plus"></i> Add to this chat</button>`) : ''}
+            ${pending ? '<span class="ch-wait"><i class="fa-regular fa-clock"></i> Added when you open that chat</span>' : ''}
+            ${j.status === 'done' && j.attached && !String(j.target || '').startsWith('@chat:') ? '<span class="ch-ok"><i class="fa-solid fa-check"></i> In Data Bank</span>' : ''}
             ${busy ? `<button class="menu_button" data-job-act="cancel" data-id="${esc(j.id)}">Cancel</button>` : ''}
             ${['cancelled', 'error'].includes(j.status) ? `<button class="menu_button" data-job-act="start" data-id="${esc(j.id)}">Resume</button>` : ''}
             ${!busy ? `<button class="menu_button" data-job-act="delete" data-id="${esc(j.id)}">Remove</button>` : ''}
@@ -512,7 +570,7 @@ jQuery(async () => {
     registerCommand();
     applyEnabled();
 
-    eventSource.on(eventTypes.CHAT_CHANGED, () => { renderPortrait(); if (ctx().chatId) hideHome(); else renderTop(); });
+    eventSource.on(eventTypes.CHAT_CHANGED, () => { renderPortrait(); if (ctx().chatId) hideHome(); else renderTop(); setTimeout(refreshJobs, 500); });
     if (eventTypes.ONLINE_STATUS_CHANGED) eventSource.on(eventTypes.ONLINE_STATUS_CHANGED, renderStatus);
     setInterval(renderStatus, 3000);
     for (const ev of [eventTypes.CHARACTER_EDITED, eventTypes.CHARACTER_DELETED, eventTypes.CHARACTER_PAGE_LOADED]) {
