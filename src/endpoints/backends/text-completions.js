@@ -481,16 +481,29 @@ ollama.post('/caption-image', async function (request, response) {
         console.debug('Ollama caption request:', request.body);
         const baseUrl = trimV1(request.body.server_url);
 
-        const fetchResponse = await fetch(`${baseUrl}/api/generate`, {
+        // [private-deploy] Captions don't need hidden reasoning: with thinking models (e.g. Qwen3.5) on CPU it
+        // can take many minutes per image. Disable it and cap length; retry without `think` for models that reject it.
+        const captionBody = {
+            model: request.body.model,
+            prompt: request.body.prompt,
+            images: [request.body.image],
+            stream: false,
+            think: false,
+            options: { num_predict: 600 },
+        };
+        let fetchResponse = await fetch(`${baseUrl}/api/generate`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                model: request.body.model,
-                prompt: request.body.prompt,
-                images: [request.body.image],
-                stream: false,
-            }),
+            body: JSON.stringify(captionBody),
         });
+        if (!fetchResponse.ok && fetchResponse.status === 400) {
+            delete captionBody.think;
+            fetchResponse = await fetch(`${baseUrl}/api/generate`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(captionBody),
+            });
+        }
 
         if (!fetchResponse.ok) {
             const errorText = await fetchResponse.text();
