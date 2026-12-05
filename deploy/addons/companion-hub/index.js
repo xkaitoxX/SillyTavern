@@ -102,10 +102,10 @@ function buildShell() {
           (Data Bank). You can close this page while it works.</p>
         <div class="ch-manga-form">
           <label class="ch-drop" tabindex="0">
-            <input type="file" multiple accept=".cbz,.zip,image/*" hidden>
+            <input type="file" multiple accept=".cbz,.zip,.pdf,application/pdf,image/*" hidden>
             <i class="fa-solid fa-cloud-arrow-up"></i>
             <b>Choose or drop files</b>
-            <small>.cbz or .zip volumes, or page images (several at once is fine)</small>
+            <small>.cbz, .zip or .pdf volumes, or page images (several at once is fine)</small>
             <span class="ch-drop-files"></span>
           </label>
           <div class="ch-manga-fields">
@@ -380,7 +380,7 @@ function bindManga() {
     const root = $('#ch-manga');
     const input = root.find('input[type=file]');
     const setFiles = (list) => {
-        manga.files = [...list].filter(f => /\.(cbz|zip|jpe?g|png|webp|gif|bmp)$/i.test(f.name));
+        manga.files = [...list].filter(f => /\.(cbz|zip|pdf|jpe?g|png|webp|gif|bmp)$/i.test(f.name));
         const total = manga.files.reduce((n, f) => n + f.size, 0);
         root.find('.ch-drop-files').text(manga.files.length ? `${manga.files.length} file(s), ${(total / 1048576).toFixed(1)} MB` : '');
         if (manga.files.length && !root.find('.ch-m-title').val()) root.find('.ch-m-title').val(manga.files[0].name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '));
@@ -404,10 +404,10 @@ function bindManga() {
     });
 }
 
-function uploadFile(id, file, onProgress) {
+function uploadFile(id, file, onProgress, nameOverride) {
     return new Promise((resolve, reject) => {
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', `${API}/upload/${id}?name=${encodeURIComponent(file.name)}`);
+        xhr.open('POST', `${API}/upload/${id}?name=${encodeURIComponent(nameOverride || file.name)}`);
         const headers = ctx().getRequestHeaders();
         for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== 'content-type') xhr.setRequestHeader(k, v);
         xhr.setRequestHeader('Content-Type', 'application/octet-stream');
@@ -416,6 +416,27 @@ function uploadFile(id, file, onProgress) {
         xhr.onerror = () => reject(new Error('Upload failed'));
         xhr.send(file);
     });
+}
+
+/** Render each PDF page to a page image in the browser (longest side 896px, same as the server's shrink). */
+async function pdfPages(file, onPage) {
+    if (!('pdfjsLib' in window)) { await import('/lib/pdf.min.mjs'); await import('/lib/pdf.worker.min.mjs'); }
+    const pdf = await window.pdfjsLib.getDocument(await file.arrayBuffer()).promise;
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d');
+    for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const scale = 896 / Math.max(base.width, base.height);
+        const vp = page.getViewport({ scale });
+        canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+        g.fillStyle = '#fff'; g.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.85));
+        page.cleanup();
+        await onPage(blob, i, pdf.numPages);
+    }
+    await pdf.destroy();
 }
 
 async function startManga() {
@@ -433,8 +454,17 @@ async function startManga() {
         const { id } = await res.json();
         const total = manga.files.reduce((n, f) => n + f.size, 0);
         let sent = 0;
-        for (const f of manga.files) {
-            await uploadFile(id, f, (loaded) => status.html(`<div class="ch-bar"><i style="width:${Math.round((sent + loaded) / total * 100)}%"></i></div>Uploading ${esc(f.name)}…`));
+        for (const [fi, f] of manga.files.entries()) {
+            if (/\.pdf$/i.test(f.name)) {
+                // page images named so the server keeps file order, then page order
+                await pdfPages(f, async (blob, n, of) => {
+                    status.html(`<div class="ch-bar"><i style="width:${Math.round(n / of * 100)}%"></i></div>Preparing ${esc(f.name)}: page ${n} of ${of}…`);
+                    await uploadFile(id, blob, () => {}, `f${String(fi + 1).padStart(3, '0')}-p${String(n).padStart(5, '0')}.jpg`);
+                });
+            } else {
+                await uploadFile(id, f, (loaded) => status.html(`<div class="ch-bar"><i style="width:${Math.round((sent + loaded) / total * 100)}%"></i></div>Uploading ${esc(f.name)}…`),
+                    `f${String(fi + 1).padStart(3, '0')}-${f.name}`);
+            }
             sent += f.size;
         }
         await fetch(`${API}/start/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });

@@ -52,7 +52,11 @@ const jobDir = (root, id) => path.join(root, id);
 const readState = (root, id) => JSON.parse(fs.readFileSync(path.join(jobDir(root, id), 'state.json'), 'utf8'));
 const writeState = (root, id, st) => fs.writeFileSync(path.join(jobDir(root, id), 'state.json'), JSON.stringify(st, null, 1));
 const validId = (id) => /^[a-f0-9]{16}$/.test(String(id));
-const safeName = (n) => String(n || 'file').replace(/[^\w.\- ()[\]]+/g, '_').slice(0, 120);
+const safeName = (n) => {
+    const clean = String(n || 'file').replace(/[^\w.\- ()[\]]+/g, '_');
+    const ext = path.extname(clean).slice(0, 10);
+    return clean.slice(0, 110 - ext.length) + (clean.length > 110 ? ext : '');   // never lose the extension
+};
 
 function listZip(file) {
     return new Promise((resolve, reject) => {
