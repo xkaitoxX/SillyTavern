@@ -489,7 +489,8 @@ ollama.post('/caption-image', async function (request, response) {
             images: [request.body.image],
             stream: false,
             think: false,
-            options: { num_predict: 600 },
+            keep_alive: '30m', // stay loaded between pictures (reload costs ~1 min on CPU)
+            options: { num_predict: 300 },
         };
         let fetchResponse = await fetch(`${baseUrl}/api/generate`, {
             method: 'POST',
