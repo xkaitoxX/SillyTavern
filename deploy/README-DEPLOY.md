@@ -120,3 +120,12 @@ Then compare `default/config.yaml` with `deploy/config/config.yaml` for any new 
 2. Clone the branch, copy `deploy/data` + `deploy/config` from the latest backup.
 3. `docker compose up -d --build`; `tailscale funnel --bg 8000`.
 4. Cron `scripts/backup.sh`; stop the PC copy so only one instance writes data.
+
+## Add-ons (Companion Hub layout + Manga Library)
+
+* `deploy/addons/companion-hub` → copy to `data/default-user/extensions/companion-hub` (UI layer: gallery home,
+  sidebar, tidy Settings menu, portrait, Manga Library page).
+* `deploy/addons/manga-library-plugin/index.mjs` → copy to `plugins/manga-library/index.mjs`
+  (server part: background manga → notes conversion with the local Ollama vision model).
+  Requires `enableServerPlugins: true` in config.yaml (already set in deploy/config/config.yaml); restart after copying.
+* Job data: `data/default-user/manga-library/`. Finished notes: `data/default-user/user/files/manga-*.md` (Data Bank).

@@ -20,6 +20,7 @@ const MENU = [
         ['rightNavHolder', 'fa-address-card', 'Characters', 'Create, import, edit, groups'],
         ['persona-management-button', 'fa-face-smile', 'Your persona', 'Your name and description'],
         ['WI-SP-button', 'fa-book-atlas', 'Lorebooks & memory', 'World info, long-term facts'],
+        ['@manga', 'fa-book-open', 'Manga Library', 'Turn manga into story notes'],
     ]],
     ['Look & extras', [
         ['user-settings-button', 'fa-user-gear', 'Appearance & app', 'Theme, layout, behaviour'],
@@ -73,6 +74,7 @@ function buildShell() {
         <button class="ch-rail-btn" data-act="create" title="Create character"><i class="fa-solid fa-wand-magic-sparkles"></i><span>Create</span></button>
         <button class="ch-rail-btn ch-desk" data-act="favs" title="Favourites"><i class="fa-solid fa-star"></i><span>Favourites</span></button>
         <button class="ch-rail-btn" data-act="characters" title="Character list"><i class="fa-solid fa-address-book"></i><span>List</span></button>
+        <button class="ch-rail-btn ch-desk" data-act="manga" title="Manga Library"><i class="fa-solid fa-book-open"></i><span>Manga Library</span></button>
         <button class="ch-rail-btn ch-desk" data-act="profile" title="Your persona"><i class="fa-solid fa-user"></i><span>Profile</span></button>
         <div class="ch-side-sep ch-desk"></div>
         <div class="ch-side-label ch-desk">Recent chats</div>
@@ -92,6 +94,34 @@ function buildShell() {
         <div class="ch-section-label">All characters</div>
         <div class="ch-grid"></div>
         <div class="ch-empty">No characters match. <a href="#" data-act="create">Create one</a> or import a card.</div>
+      </section>`);
+    const manga = $(`
+      <section id="ch-manga" aria-label="Manga Library">
+        <div class="ch-home-head"><div class="ch-title">Manga Library</div></div>
+        <p class="ch-manga-intro">Add a manga and your PC reads it page by page in the background, then gives the notes to your characters
+          (Data Bank). You can close this page while it works.</p>
+        <div class="ch-manga-form">
+          <label class="ch-drop" tabindex="0">
+            <input type="file" multiple accept=".cbz,.zip,image/*" hidden>
+            <i class="fa-solid fa-cloud-arrow-up"></i>
+            <b>Choose or drop files</b>
+            <small>.cbz or .zip volumes, or page images (several at once is fine)</small>
+            <span class="ch-drop-files"></span>
+          </label>
+          <div class="ch-manga-fields">
+            <label>Title <input type="text" class="text_pole ch-m-title" maxlength="100" placeholder="e.g. My Manga - Volume 1"></label>
+            <label>Use it for <select class="text_pole ch-m-target"></select></label>
+            <label>Reading mode <select class="text_pole ch-m-model">
+              <option value="qwen3.5:4b">Fast (about 1 min per page)</option>
+              <option value="qwen3.5:9b">Better reading of speech bubbles (about 2x slower)</option>
+            </select></label>
+            <button class="menu_button ch-new ch-m-start"><i class="fa-solid fa-play"></i> Upload and start</button>
+            <div class="ch-m-upload"></div>
+          </div>
+        </div>
+        <div class="ch-manga-tip"><i class="fa-solid fa-lightbulb"></i> For characters to use the notes, turn on <b>Extensions → Vector Storage</b> and tick its option for files / Data Bank.</div>
+        <div class="ch-section-label">Your manga</div>
+        <div class="ch-manga-jobs"></div>
       </section>`);
     const portrait = $(`
       <aside id="ch-portrait" aria-label="Character">
@@ -123,9 +153,13 @@ function buildShell() {
         <div class="ch-menu-head">Settings <button class="ch-menu-close" data-act="menu-close" title="Close"><i class="fa-solid fa-xmark"></i></button></div>
         ${menuHtml}
       </div>`);
-    $('body').append(rail, home, portrait, top);
+    $('body').append(rail, home, manga, portrait, top);
+    bindManga();
     $(document).on('click', '#ch-topbar [data-act], #ch-menu [data-act]', onAction);
-    $(document).on('click', '#ch-menu .ch-menu-item', function () { openDrawer($(this).data('drawer')); });
+    $(document).on('click', '#ch-menu .ch-menu-item', function () {
+        const d = $(this).data('drawer');
+        if (d === '@manga') { closeMenu(); showManga(); } else openDrawer(d);
+    });
     $(document).on('mousedown touchstart', (e) => {
         if ($('body').hasClass('ch-menu-open') && !$(e.target).closest('#ch-menu, .ch-settings-btn, #ch-rail [data-act=settings]').length) closeMenu();
     });
@@ -240,8 +274,8 @@ function openDrawer(id) {
 
 /* ---------------- actions ---------------- */
 
-function showHome() { renderHome(); $('body').addClass('ch-home-open'); $('#ch-home').scrollTop(0); setActive('home'); renderTop(); }
-function hideHome() { $('body').removeClass('ch-home-open'); setActive('chat'); renderTop(); }
+function showHome() { $('body').removeClass('ch-manga-open'); renderHome(); $('body').addClass('ch-home-open'); $('#ch-home').scrollTop(0); setActive('home'); renderTop(); }
+function hideHome() { $('body').removeClass('ch-home-open ch-manga-open'); setActive('chat'); renderTop(); }
 function setActive(act) { $('#ch-rail .ch-rail-btn').removeClass('active').filter(`[data-act="${act}"]`).addClass('active'); }
 
 async function openCharacter(avatar) {
@@ -278,6 +312,7 @@ async function onAction(e) {
         case 'settings':
         case 'menu': $('body').hasClass('ch-menu-open') ? closeMenu() : (closeDrawers(), openMenu()); break;
         case 'menu-close': closeMenu(); break;
+        case 'manga': closeDrawers(); showManga(); break;
         case 'favs': state.filter = 'fav'; closeDrawers(); showHome(); setActive('favs'); break;
         case 'profile': openDrawer('persona-management-button'); setActive('profile'); break;
         case 'collapse': settings().collapsed = !settings().collapsed; ctx().saveSettingsDebounced(); applyEnabled(); break;
@@ -285,6 +320,146 @@ async function onAction(e) {
         case 'newchat': await ctx().executeSlashCommandsWithOptions('/newchat'); break;
         case 'edit': openRightPanel('#rm_button_selected_ch'); break;
     }
+}
+
+/* ---------------- Manga Library ---------------- */
+
+const API = '/api/plugins/manga-library';
+const manga = { files: [], timer: null, available: true };
+
+function showManga() {
+    $('body').removeClass('ch-home-open').addClass('ch-manga-open');
+    setActive('manga'); renderTop();
+    const sel = $('#ch-manga .ch-m-target');
+    const cur = sel.val();
+    const chars = [...ctx().characters].sort((a, b) => String(a.name).localeCompare(b.name));
+    sel.html(`<option value="">All characters</option>` + chars.map(c => `<option value="${esc(c.avatar)}">${esc(c.name)} only</option>`).join(''));
+    const c = ctx();
+    sel.val(cur ?? (c.characterId !== undefined && !c.groupId ? c.characters[c.characterId].avatar : ''));
+    refreshJobs();
+}
+
+function bindManga() {
+    const root = $('#ch-manga');
+    const input = root.find('input[type=file]');
+    const setFiles = (list) => {
+        manga.files = [...list].filter(f => /\.(cbz|zip|jpe?g|png|webp|gif|bmp)$/i.test(f.name));
+        const total = manga.files.reduce((n, f) => n + f.size, 0);
+        root.find('.ch-drop-files').text(manga.files.length ? `${manga.files.length} file(s), ${(total / 1048576).toFixed(1)} MB` : '');
+        if (manga.files.length && !root.find('.ch-m-title').val()) root.find('.ch-m-title').val(manga.files[0].name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '));
+    };
+    input.on('change', function () { setFiles(this.files); });
+    root.find('.ch-drop').on('dragover', (e) => { e.preventDefault(); $(e.currentTarget).addClass('over'); })
+        .on('dragleave drop', (e) => { e.preventDefault(); $(e.currentTarget).removeClass('over'); })
+        .on('drop', (e) => setFiles(e.originalEvent.dataTransfer.files))
+        .on('keydown', (e) => { if (e.key === 'Enter') input.trigger('click'); });
+    root.find('.ch-m-start').on('click', startManga);
+    root.on('click', '[data-job-act]', async function () {
+        const act = $(this).data('job-act'), id = $(this).data('id');
+        if (act === 'delete' && !confirm('Remove this from the list? The notes stay in your Data Bank.')) return;
+        await fetch(`${API}/${act}/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+        refreshJobs();
+    });
+}
+
+function uploadFile(id, file, onProgress) {
+    return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', `${API}/upload/${id}?name=${encodeURIComponent(file.name)}`);
+        const headers = ctx().getRequestHeaders();
+        for (const [k, v] of Object.entries(headers)) if (k.toLowerCase() !== 'content-type') xhr.setRequestHeader(k, v);
+        xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+        xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded);
+        xhr.onload = () => (xhr.status < 300 ? resolve() : reject(new Error(xhr.responseText || `HTTP ${xhr.status}`)));
+        xhr.onerror = () => reject(new Error('Upload failed'));
+        xhr.send(file);
+    });
+}
+
+async function startManga() {
+    const root = $('#ch-manga');
+    if (!manga.files.length) return toastr.warning('Choose a .cbz/.zip or some page images first.');
+    const btn = root.find('.ch-m-start').prop('disabled', true);
+    const status = root.find('.ch-m-upload');
+    try {
+        const ollamaUrl = ctx().textCompletionSettings?.server_urls?.ollama || 'http://127.0.0.1:11434';
+        const res = await fetch(`${API}/create`, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({
+            title: root.find('.ch-m-title').val() || manga.files[0].name, model: root.find('.ch-m-model').val(), ollamaUrl,
+            target: root.find('.ch-m-target').val() || null }) });
+        if (!res.ok) throw new Error(await res.text());
+        const { id } = await res.json();
+        const total = manga.files.reduce((n, f) => n + f.size, 0);
+        let sent = 0;
+        for (const f of manga.files) {
+            await uploadFile(id, f, (loaded) => status.html(`<div class="ch-bar"><i style="width:${Math.round((sent + loaded) / total * 100)}%"></i></div>Uploading ${esc(f.name)}…`));
+            sent += f.size;
+        }
+        await fetch(`${API}/start/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+        status.text(''); manga.files = []; root.find('.ch-drop-files').text(''); root.find('.ch-m-title').val(''); root.find('input[type=file]').val('');
+        toastr.success('Uploaded. Your PC is reading it now - you can keep chatting.');
+        refreshJobs();
+    } catch (e) {
+        status.text('');
+        toastr.error(String(e.message || e), 'Manga upload failed');
+    } finally { btn.prop('disabled', false); }
+}
+
+function attachFinished(job) {
+    const ext = ctx().extensionSettings;
+    const att = { url: job.output.url, size: job.output.size, name: job.output.name, created: job.finishedAt || Date.now() };
+    if (job.target) {
+        ext.character_attachments ??= {};
+        ext.character_attachments[job.target] ??= [];
+        if (!ext.character_attachments[job.target].some(a => a.url === att.url)) ext.character_attachments[job.target].push(att);
+    } else {
+        ext.attachments ??= [];
+        if (!ext.attachments.some(a => a.url === att.url)) ext.attachments.push(att);
+    }
+    ctx().saveSettingsDebounced();
+    fetch(`${API}/attached/${job.id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+    const who = job.target ? (ctx().characters.find(c => c.avatar === job.target)?.name || 'the character') : 'all characters';
+    toastr.success(`"${job.title}" is ready and added to the Data Bank for ${who}.`, 'Manga Library');
+}
+
+function fmtEta(job) {
+    if (job.status === 'queued') return job.position > 0 ? `Waiting (#${job.position + 1} in line)` : 'Starting…';
+    if (job.status === 'summarising') return 'Writing the summary…';
+    if (job.status !== 'running') return '';
+    if (!job.secPerPage) return 'Reading first page…';
+    const m = Math.ceil(job.secPerPage * (job.total - job.done) / 60);
+    return m >= 60 ? `about ${Math.floor(m / 60)} h ${m % 60} min left` : `about ${m} min left`;
+}
+
+async function refreshJobs() {
+    clearTimeout(manga.timer);
+    let jobs = [];
+    try {
+        const res = await fetch(`${API}/jobs`, { headers: ctx().getRequestHeaders() });
+        if (res.status === 404) { manga.available = false; }
+        else { manga.available = true; jobs = await res.json(); }
+    } catch { /* offline */ }
+    for (const j of jobs) if (j.status === 'done' && !j.attached && j.output) { attachFinished(j); j.attached = true; }
+    const list = $('#ch-manga .ch-manga-jobs');
+    if (!manga.available) list.html('<div class="ch-empty" style="display:block">The Manga Library server part isn\'t switched on yet (server plugins disabled).</div>');
+    else if (!jobs.length) list.html('<div class="ch-empty" style="display:block">Nothing yet - add your first manga above.</div>');
+    else list.html(jobs.map(j => {
+        const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+        const who = j.target ? (ctx().characters.find(c => c.avatar === j.target)?.name || 'one character') : 'All characters';
+        const label = { uploading: 'Uploading', queued: 'Queued', running: 'Reading', summarising: 'Summarising', done: 'Ready', error: 'Error', cancelled: 'Cancelled' }[j.status] || j.status;
+        const busy = ['queued', 'running', 'summarising'].includes(j.status);
+        return `<div class="ch-job ch-job-${esc(j.status)}">
+          <div class="ch-job-top"><b>${esc(j.title)}</b><span class="ch-badge">${esc(label)}</span></div>
+          <div class="ch-job-sub">${esc(who)} · ${j.total ? `${j.done}/${j.total} pages` : ''} ${esc(fmtEta(j))}${j.error ? ` · ${esc(j.error)}` : ''}</div>
+          ${busy || j.status === 'cancelled' ? `<div class="ch-bar"><i style="width:${pct}%"></i></div>` : ''}
+          <div class="ch-job-acts">
+            ${j.status === 'done' ? `<a class="menu_button" href="/${esc(j.output.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> View notes</a><span class="ch-ok"><i class="fa-solid fa-check"></i> In Data Bank</span>` : ''}
+            ${busy ? `<button class="menu_button" data-job-act="cancel" data-id="${esc(j.id)}">Cancel</button>` : ''}
+            ${['cancelled', 'error'].includes(j.status) ? `<button class="menu_button" data-job-act="start" data-id="${esc(j.id)}">Resume</button>` : ''}
+            ${!busy ? `<button class="menu_button" data-job-act="delete" data-id="${esc(j.id)}">Remove</button>` : ''}
+          </div></div>`;
+    }).join(''));
+    const active = jobs.some(j => ['queued', 'running', 'summarising'].includes(j.status));
+    manga.timer = setTimeout(refreshJobs, $('body').hasClass('ch-manga-open') ? 4000 : (active ? 20000 : 120000));
 }
 
 /* ---------------- settings & lifecycle ---------------- */
@@ -346,5 +521,6 @@ jQuery(async () => {
     eventSource.on(eventTypes.APP_READY, () => {
         applyEnabled();
         if (settings().enabled && settings().openHomeOnStart && !ctx().chatId) showHome();
+        setTimeout(refreshJobs, 3000);
     });
 });
