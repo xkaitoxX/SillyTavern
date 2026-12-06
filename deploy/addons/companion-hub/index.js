@@ -55,6 +55,22 @@ const MODES = {
         hint: 'Smarter model that thinks before replying and remembers much more. Slower and about 4x the cost per message.',
     },
 };
+
+// Story pace: an instruction sent with every reply in the current chat (saved per chat).
+const PACES = {
+    slow: { label: 'Slow burn', icon: 'fa-hourglass-half',
+        hint: 'Stays in the moment: dialogue, feelings, small details. The plot only moves when you move it.',
+        prompt: '[Story pacing: SLOW BURN. Stay in the current scene and moment. Focus on dialogue, body language, feelings and sensory detail. Let relationships and tension build gradually. Do not skip time, change location or introduce major new plot events unless {{user}} leads there. React closely to what {{user}} just said or did.]' },
+    steady: { label: 'Steady', icon: 'fa-shoe-prints',
+        hint: 'Reacts to you, then moves the scene one step forward. Keeps track of what already happened.',
+        prompt: '[Story pacing: STEADY. Respond to {{user}}\'s last message, then move the scene forward by one meaningful step: a new detail, a decision, a small development or a question that invites {{user}} to act. Stay consistent with earlier events, names, places and promises. Do not stall or repeat the same beat.]' },
+    fast: { label: 'Fast-paced', icon: 'fa-person-running',
+        hint: 'Keeps the plot moving: events, twists, scene changes. Skips quiet stretches.',
+        prompt: '[Story pacing: FAST-PACED. Keep the story moving. After reacting to {{user}}, clearly advance the plot: introduce events, complications, discoveries, other characters or scene changes, and skip uneventful time with a short transition. End on a hook that gives {{user}} something to respond to. Keep established facts consistent.]' },
+};
+const PUSH_PROMPT = '[For this reply only: take the initiative and push the story forward with a significant new development, twist, arrival or scene change that fits what has happened so far, then hand the moment back to {{user}}.]';
+let pushNext = false;
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const avatarUrl = (file) => `/characters/${encodeURIComponent(file)}`;
 const thumbUrl = (file) => ctx().getThumbnailUrl('avatar', file);
@@ -165,12 +181,22 @@ function buildShell() {
       <header id="ch-topbar">
         <label class="ch-top-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="Search characters…" autocomplete="off"></label>
         <div class="ch-top-char" title="Current character"></div>
-        <div class="ch-modes" role="group" aria-label="Story mode">
-          ${Object.entries(MODES).map(([k, m]) => `<button class="ch-mode" data-mode="${k}" title="${m.label}: ${m.hint}"><i class="fa-solid ${m.icon}"></i><span>${m.label}</span></button>`).join('')}
-        </div>
+        <button class="ch-story-btn" data-act="story" title="Story pace and reply speed"><i class="fa-solid fa-feather-pointed"></i><span class="ch-story-label">Story</span><i class="fa-solid fa-chevron-down ch-caret"></i></button>
         <button class="ch-status" data-act="connect" title="AI connection"><span class="ch-dot"></span><span class="ch-status-text"></span></button>
         <button class="ch-settings-btn" data-act="menu" title="Settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
       </header>
+      <div id="ch-story" role="dialog" aria-label="Story settings">
+        <div class="ch-menu-head">Story pace <small>this chat</small><button class="ch-menu-close" data-act="story-close" title="Close"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="ch-pace-list">
+          ${Object.entries(PACES).map(([k, p]) => `<button class="ch-pace" data-pace="${k}"><i class="fa-solid ${p.icon}"></i><span><b>${p.label}</b><small>${p.hint}</small></span></button>`).join('')}
+        </div>
+        <button class="ch-push" data-act="push"><i class="fa-solid fa-forward"></i><span><b>Move the story on</b><small>Next reply brings a new event or twist</small></span></button>
+        <div class="ch-menu-head ch-sub">Reply speed <small>all chats</small></div>
+        <div class="ch-modes" role="group" aria-label="Reply speed">
+          ${Object.entries(MODES).map(([k, m]) => `<button class="ch-mode" data-mode="${k}" title="${m.hint}"><i class="fa-solid ${m.icon}"></i><span>${m.label}</span></button>`).join('')}
+        </div>
+        <p class="ch-mode-hint"></p>
+      </div>
       <div id="ch-menu" role="menu" aria-label="Settings">
         <div class="ch-menu-head">Settings <button class="ch-menu-close" data-act="menu-close" title="Close"><i class="fa-solid fa-xmark"></i></button></div>
         ${menuHtml}
@@ -178,13 +204,16 @@ function buildShell() {
     $('body').append(rail, home, manga, portrait, top);
     bindManga();
     $(document).on('click', '#ch-topbar [data-act], #ch-menu [data-act]', onAction);
-    $(document).on('click', '#ch-topbar .ch-mode', function () { applyMode($(this).data('mode')); });
+    $(document).on('click', '#ch-story .ch-mode', function () { applyMode($(this).data('mode')); });
+    $(document).on('click', '#ch-story .ch-pace', function () { setPace($(this).data('pace')); });
+    $(document).on('click', '#ch-story [data-act]', onAction);
     $(document).on('click', '#ch-menu .ch-menu-item', function () {
         const d = $(this).data('drawer');
         if (d === '@manga') { closeMenu(); showManga(); } else openDrawer(d);
     });
     $(document).on('mousedown touchstart', (e) => {
         if ($('body').hasClass('ch-menu-open') && !$(e.target).closest('#ch-menu, .ch-settings-btn, #ch-rail [data-act=settings]').length) closeMenu();
+        if ($('body').hasClass('ch-story-open') && !$(e.target).closest('#ch-story, .ch-story-btn').length) $('body').removeClass('ch-story-open');
     });
 
     $(document).on('click', '#ch-rail [data-act], #ch-home [data-act], #ch-portrait [data-act]', onAction);
@@ -324,6 +353,9 @@ async function onAction(e) {
     e.preventDefault();
     const act = $(e.currentTarget).data('act');
     switch (act) {
+        case 'story': closeMenu(); renderModes(); $('body').toggleClass('ch-story-open'); break;
+        case 'story-close': $('body').removeClass('ch-story-open'); break;
+        case 'push': togglePush(); break;
         case 'home': state.filter = 'all'; closeDrawers(); showHome(); break;
         case 'chat':
             closeDrawers();
@@ -349,7 +381,50 @@ async function onAction(e) {
 
 function renderModes() {
     const cur = settings().mode;
-    $('#ch-topbar .ch-mode').each(function () { $(this).toggleClass('active', $(this).data('mode') === cur); });
+    $('#ch-story .ch-mode').each(function () { $(this).toggleClass('active', $(this).data('mode') === cur); });
+    $('#ch-story .ch-mode-hint').text(MODES[cur]?.hint || 'Pick how quick and how thorough replies are.');
+    renderPace();
+}
+
+function currentPace() {
+    const c = ctx();
+    const p = c.chatId ? c.chatMetadata?.ch_pace : null;
+    return PACES[p] ? p : (PACES[settings().pace] ? settings().pace : 'steady');
+}
+
+function applyPacePrompt() {
+    const c = ctx();
+    const text = c.chatId && settings().enabled
+        ? PACES[currentPace()].prompt + (pushNext ? '\n' + PUSH_PROMPT : '')
+        : '';
+    // in chat, 1 message from the bottom, as a system note
+    c.setExtensionPrompt('companion_hub_pace', text, 1, 1, false, 0);
+}
+
+function renderPace() {
+    const cur = currentPace();
+    $('#ch-story .ch-pace').each(function () { $(this).toggleClass('active', $(this).data('pace') === cur); });
+    $('#ch-story .ch-push').toggleClass('active', pushNext);
+    $('#ch-topbar .ch-story-label').text(PACES[cur].label);
+    $('#ch-topbar .ch-story-btn > i:first-child').attr('class', `fa-solid ${PACES[cur].icon}`);
+    applyPacePrompt();
+}
+
+function setPace(key) {
+    if (!PACES[key]) return;
+    const c = ctx();
+    settings().pace = key;              // default for new chats
+    c.saveSettingsDebounced();
+    if (c.chatId) { c.chatMetadata.ch_pace = key; c.saveMetadataDebounced(); }
+    renderPace();
+    toastr.success(PACES[key].hint, `${PACES[key].label} pace`);
+}
+
+function togglePush() {
+    if (!ctx().chatId) { toastr.info('Open a chat first.'); return; }
+    pushNext = !pushNext;
+    renderPace();
+    if (pushNext) toastr.info('The next reply will move the story on. Send a message (or press the reply arrow) to continue.', 'Story push ready');
 }
 
 async function applyMode(key, quiet = false) {
@@ -626,8 +701,9 @@ async function refreshJobs() {
 
 function applyEnabled() {
     const s = settings();
+    applyPacePrompt();
     $('body').toggleClass('ch-enabled', s.enabled).toggleClass('ch-tidy-top', s.enabled && s.tidyTop).toggleClass('ch-collapsed', Boolean(s.collapsed)).toggleClass('ch-unified', s.enabled && s.unified !== false);
-    if (!s.enabled) { $('body').removeClass('ch-home-open ch-has-portrait ch-menu-open ch-unified'); return; }
+    if (!s.enabled) { $('body').removeClass('ch-home-open ch-has-portrait ch-menu-open ch-story-open ch-unified'); return; }
     renderPortrait();
     renderTop();
 }
@@ -683,6 +759,8 @@ jQuery(async () => {
     registerCommand();
     applyEnabled();
 
+    eventSource.on(eventTypes.CHAT_CHANGED, () => { pushNext = false; renderPace(); });
+    eventSource.on(eventTypes.MESSAGE_RECEIVED, () => { if (pushNext) { pushNext = false; renderPace(); } });
     eventSource.on(eventTypes.CHAT_CHANGED, () => { renderPortrait(); if (ctx().chatId) hideHome(); else renderTop(); setTimeout(refreshJobs, 500); });
     if (eventTypes.ONLINE_STATUS_CHANGED) eventSource.on(eventTypes.ONLINE_STATUS_CHANGED, renderStatus);
     setInterval(renderStatus, 3000);
