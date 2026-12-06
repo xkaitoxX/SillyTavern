@@ -17,6 +17,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import http from 'node:http';
+import https from 'node:https';
 import yauzl from 'yauzl';
 import { Jimp, JimpMime } from '../../src/jimp.js';
 
@@ -116,34 +118,52 @@ async function shrink(buf) {
 }
 
 /**
- * Ask Ollama and return the full reply. Uses streaming: on a CPU a long summary can take well over
- * 5 minutes, and Node's fetch gives up if no response headers arrive within 300 s ("fetch failed").
- * With stream:true the headers arrive at once and tokens keep flowing.
+ * Ask Ollama and return the full reply, streaming.
+ * Uses node:http rather than fetch: fetch (undici) aborts when no response headers arrive within 300 s,
+ * and Ollama sends nothing until it has finished reading the prompt - on a busy CPU a long summary prompt
+ * can take longer than that. node:http has no such limit; we only give up after 30 min of silence.
  */
-async function ollama(url, model, prompt, image, maxTokens, ctx, onPiece) {
+function ollama(url, model, prompt, image, maxTokens, ctx, onPiece, retried = false) {
     const message = { role: 'user', content: prompt };
     if (image) message.images = [image.toString('base64')];
-    const body = { model, stream: true, think: false, keep_alive: '30m', messages: [message], options: { num_predict: maxTokens, num_ctx: ctx, temperature: 0.2 } };
-    const post = () => fetch(`${url}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    let res = await post();
-    if (res.status === 400) { delete body.think; res = await post(); }
-    if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const decoder = new TextDecoder();
-    let buf = '', out = '';
-    for await (const chunk of res.body) {
-        buf += decoder.decode(chunk, { stream: true });
-        let nl;
-        while ((nl = buf.indexOf('\n')) >= 0) {
-            const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
-            if (!line) continue;
-            const d = JSON.parse(line);
-            if (d.error) throw new Error(`Ollama: ${d.error}`);
-            out += d.message?.content || '';
-            if (onPiece && !d.done) onPiece();
-        }
-    }
-    if (buf.trim()) { const d = JSON.parse(buf); if (d.error) throw new Error(`Ollama: ${d.error}`); out += d.message?.content || ''; }
-    return out.trim();
+    const body = { model, stream: true, keep_alive: '30m', messages: [message], options: { num_predict: maxTokens, num_ctx: ctx, temperature: 0.2 } };
+    if (!retried) body.think = false;
+    const target = new URL(`${url}/api/chat`);
+    const lib = target.protocol === 'https:' ? https : http;
+    const payload = JSON.stringify(body);
+    return new Promise((resolve, reject) => {
+        const req = lib.request(target, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(payload) } }, (res) => {
+            if (res.statusCode === 400 && !retried) {
+                res.resume();
+                return resolve(ollama(url, model, prompt, image, maxTokens, ctx, onPiece, true));   // model without a thinking switch
+            }
+            if (res.statusCode >= 300) {
+                let err = ''; res.on('data', c => { err += c; }); res.on('end', () => reject(new Error(`Ollama ${res.statusCode}: ${err.slice(0, 200)}`)));
+                return;
+            }
+            res.setEncoding('utf8');
+            let buf = '', out = '';
+            const handle = (line) => {
+                if (!line.trim()) return;
+                const d = JSON.parse(line);
+                if (d.error) throw new Error(`Ollama: ${d.error}`);
+                out += d.message?.content || '';
+                if (onPiece && !d.done) onPiece();
+            };
+            res.on('data', (chunk) => {
+                buf += chunk;
+                let nl;
+                try {
+                    while ((nl = buf.indexOf('\n')) >= 0) { handle(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
+                } catch (e) { req.destroy(); reject(e); }
+            });
+            res.on('end', () => { try { handle(buf); resolve(out.trim()); } catch (e) { reject(e); } });
+            res.on('error', reject);
+        });
+        req.setTimeout(30 * 60 * 1000, () => req.destroy(new Error('Ollama did not respond for 30 minutes')));
+        req.on('error', reject);
+        req.end(payload);
+    });
 }
 
 async function runJob(root, id) {
@@ -176,7 +196,7 @@ async function runJob(root, id) {
     st.status = 'summarising';
     const chunks = [];
     let buf = '';
-    notes.forEach((n, i) => { const block = `\n[Page ${i + 1}]\n${n}\n`; if (buf.length + block.length > 12000) { chunks.push(buf); buf = ''; } buf += block; });
+    notes.forEach((n, i) => { const block = `\n[Page ${i + 1}]\n${n}\n`; if (buf.length + block.length > 8000) { chunks.push(buf); buf = ''; } buf += block; });
     if (buf) chunks.push(buf);
     const steps = chunks.length > 1 ? chunks.length + 1 : 1;   // one part per chunk, plus combining them
     st.summary = { step: 0, steps, pct: 0, phase: 'reading', tps: 0 };
