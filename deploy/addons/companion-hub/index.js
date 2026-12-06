@@ -8,7 +8,7 @@
  */
 const MODULE = 'companion_hub';
 const LOGO = '/scripts/extensions/third-party/companion-hub/logo.svg';
-const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Companions' };
+const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Velvet Rose' };
 
 /* Settings menu: every original top-bar panel, grouped and labelled. [drawer element id, icon, label, hint] */
 const MENU = [
@@ -34,6 +34,7 @@ const ctx = () => SillyTavern.getContext();
 const settings = () => {
     const ext = ctx().extensionSettings;
     ext[MODULE] = Object.assign({}, DEFAULTS, ext[MODULE] || {});
+    if (ext[MODULE].siteName === 'Companions') ext[MODULE].siteName = 'Velvet Rose';   // previous default
     return ext[MODULE];
 };
 
@@ -238,7 +239,7 @@ function renderPortrait() {
 
 function renderTop() {
     const c = ctx();
-    $('#ch-rail .ch-brand-name').text(settings().siteName || 'Companions');
+    $('#ch-rail .ch-brand-name').text(settings().siteName || 'Velvet Rose');
     renderSideRecent();
     let who = '';
     if (c.groupId) who = (c.groups.find(g => String(g.id) === String(c.groupId)) || {}).name || '';
@@ -608,7 +609,7 @@ function applyBranding() {
     let icon = document.querySelector('link[rel~="icon"]');
     if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.appendChild(icon); }
     icon.type = 'image/svg+xml'; icon.href = LOGO;
-    document.title = settings().siteName || 'Companions';
+    document.title = settings().siteName || 'Velvet Rose';
 }
 
 jQuery(async () => {

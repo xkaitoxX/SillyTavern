@@ -1,27 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Companions logo">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Velvet Rose logo">
   <defs>
-    <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#f4c39c"/>
-      <stop offset=".55" stop-color="#e8a87c"/>
-      <stop offset="1" stop-color="#d98bb0"/>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f6e0b0"/>
+      <stop offset=".45" stop-color="#e2b874"/>
+      <stop offset="1" stop-color="#b88a4a"/>
     </linearGradient>
-    <linearGradient id="g2" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#d98bb0"/>
-      <stop offset="1" stop-color="#b8648f"/>
+    <radialGradient id="bloom" cx=".5" cy=".42" r=".6">
+      <stop offset="0" stop-color="#c2496a"/>
+      <stop offset=".7" stop-color="#8e2a48"/>
+      <stop offset="1" stop-color="#5e1830"/>
+    </radialGradient>
+    <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e2b874" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#b88a4a" stop-opacity=".25"/>
     </linearGradient>
-    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
-      <feGaussianBlur stdDeviation="3" result="b"/>
-      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
-    </filter>
   </defs>
-  <!-- back speech bubble (right) -->
-  <path d="M70 30c17 0 30 11 30 25 0 9-5 16-13 21l3 12-12-8c-3 .6-5 .8-8 .8-17 0-30-11-30-25S53 30 70 30z" fill="url(#g2)" opacity=".85"/>
-  <!-- front speech bubble (left) -->
-  <path d="M52 40c17 0 30 11 30 25s-13 25-30 25c-3 0-6-.3-9-1l-13 8 4-13c-8-5-12-12-12-19 0-14 13-25 30-25z" fill="url(#g1)"/>
-  <!-- heart inside the front bubble -->
-  <path d="M52 80c-1.2 0-13-8-15.5-14.5-1.8-4.6 1-9.5 5.8-9.5 3.2 0 5.5 1.8 6.7 4 1.2-2.2 3.5-4 6.7-4 4.8 0 7.6 4.9 5.8 9.5C59 72 53.2 80 52 80z"
-        fill="#1a0f16" opacity=".85" transform="translate(3.5 -6)"/>
-  <!-- sparkle -->
-  <path d="M99 14l2.6 7.4L109 24l-7.4 2.6L99 34l-2.6-7.4L89 24l7.4-2.6z" fill="#ffe2c4" filter="url(#glow)"/>
-  <circle cx="111" cy="40" r="2.6" fill="#ffe2c4" opacity=".8"/>
+  <g fill="none" stroke="url(#gold)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <!-- bloom body (filled deep rose) -->
+    <path d="M40 42 C38 60 49 71 64 72 C79 71 90 60 88 42 C87 35 82 30 76 31 C73 25 68 23 64 26 C60 23 55 25 52 31 C46 30 41 35 40 42 Z" fill="url(#bloom)" stroke-width="2.8"/>
+    <!-- inner cup petals -->
+    <path d="M46 40 C46 55 55 62 64 62 C73 62 82 55 82 40"/>
+    <path d="M40 42 C44 52 52 58 60 59"/>
+    <path d="M88 42 C84 52 76 58 68 59"/>
+    <!-- swirl at the heart of the rose -->
+    <path d="M64 30 C54 30 51 39 56 44 C61 49 72 46 71 38 C70 32 62 33 63 38 C63.5 41 67 41 67 38.5"/>
+    <!-- outer folded petals -->
+    <path d="M40 42 C36 36 38 30 44 29"/>
+    <path d="M88 42 C92 36 90 30 84 29"/>
+    <!-- stem -->
+    <path d="M64 72 C64 84 63 98 61 114"/>
+    <!-- leaves -->
+    <path d="M63 90 C55 81 45 82 39 89 C47 95 56 95 63 90 Z" fill="url(#leaf)"/>
+    <path d="M47 87 C52 88 57 89 62 90" stroke-width="1.6"/>
+    <path d="M62 102 C70 93 81 94 87 100 C80 106 70 107 62 102 Z" fill="url(#leaf)"/>
+    <path d="M80 99 C74 100 68 101 63 102" stroke-width="1.6"/>
+    <!-- thorns -->
+    <path d="M63.5 82 L68 79" stroke-width="1.8"/>
+    <path d="M62 110 L57.5 107.5" stroke-width="1.8"/>
+  </g>
+  <!-- small gold sparkle -->
+  <path d="M97 22 l1.8 5.2 5.2 1.8 -5.2 1.8 -1.8 5.2 -1.8 -5.2 -5.2 -1.8 5.2 -1.8z" fill="#f6e0b0" opacity=".9"/>
 </svg>

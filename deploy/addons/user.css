@@ -1,26 +1,32 @@
 /* >>> companion-hub-brand >>>  (managed block - installed into data/_css/user.css; edit freely, re-install replaces only this block) */
-/* Loading screen and logos in the Companion Hub look. user.css loads before the app, so this also styles the splash. */
+/* Velvet Rose loading screen and logos. user.css loads before the app, so this also styles the splash. */
 #loader.splash-screen {
   position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100dvh !important;
   max-width: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 99999;
-  background: radial-gradient(900px 600px at 50% 35%, rgba(217, 139, 176, .18), transparent 70%), #130b13 !important;
-  backdrop-filter: none !important;
+  background: radial-gradient(700px 520px at 50% 38%, rgba(150, 38, 72, .38), transparent 70%),
+              radial-gradient(1200px 900px at 50% 120%, rgba(226, 184, 116, .08), transparent 60%), #0f0609 !important;
+  backdrop-filter: none !important; gap: 2.4rem !important;
 }
 #loader.splash-screen .splash-logo,
 .welcomeHeaderLogo {
   content: url("/scripts/extensions/third-party/companion-hub/logo.svg");
 }
 #loader.splash-screen .splash-logo {
-  width: 170px !important; height: 170px !important; max-width: 40vw; object-fit: contain;
-  filter: drop-shadow(0 10px 40px rgba(232, 168, 124, .35));
-  animation: ch-splash-float 3s ease-in-out infinite;
+  width: 190px !important; height: 190px !important; max-width: 46vw; object-fit: contain;
+  filter: drop-shadow(0 12px 40px rgba(194, 73, 106, .45)) drop-shadow(0 0 18px rgba(226, 184, 116, .18));
+  animation: vr-splash-breathe 3.6s ease-in-out infinite;
 }
 #loader.splash-screen::before {
-  content: "Companions"; position: absolute; top: calc(50% - 10px); left: 0; right: 0; text-align: center;
-  font: 800 2.1rem/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; color: #e8a87c;
+  content: "Velvet Rose"; position: absolute; top: calc(50% + 34px); left: 0; right: 0; text-align: center;
+  font: 400 2.4rem/1 Georgia, "Times New Roman", serif; letter-spacing: .14em; color: #e8c58a;
+  text-shadow: 0 2px 18px rgba(226, 184, 116, .25);
 }
-#loader.splash-screen #load-spinner { color: #e8a87c !important; opacity: .9; }
-#loader.splash-screen .splash-message { color: rgba(236, 226, 232, .75) !important; font-weight: 500; letter-spacing: .04em; }
-@keyframes ch-splash-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+#loader.splash-screen::after {
+  content: ""; position: absolute; top: calc(50% + 92px); left: calc(50% - 90px); width: 180px; height: 1px;
+  background: linear-gradient(90deg, transparent, #e2b874, transparent);
+}
+#loader.splash-screen #load-spinner { color: #e2b874 !important; opacity: .85; margin-top: 7.5rem; }
+#loader.splash-screen .splash-message { color: rgba(240, 220, 200, .6) !important; font: italic 400 1rem Georgia, serif !important; letter-spacing: .08em; }
+@keyframes vr-splash-breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.02); } }
 @media (prefers-reduced-motion: reduce) { #loader.splash-screen .splash-logo { animation: none; } }
 /* <<< companion-hub-brand <<< */
