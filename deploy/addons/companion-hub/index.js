@@ -7,6 +7,7 @@
  * or with the /hub slash command.
  */
 const MODULE = 'companion_hub';
+const LOGO = '/scripts/extensions/third-party/companion-hub/logo.svg';
 const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Companions' };
 
 /* Settings menu: every original top-bar panel, grouped and labelled. [drawer element id, icon, label, hint] */
@@ -67,7 +68,7 @@ function buildShell() {
     if ($('#ch-rail').length) return;
     const rail = $(`
       <nav id="ch-rail" aria-label="Companion Hub">
-        <div class="ch-side-brand"><button class="ch-brand" data-act="home" title="Home"><i class="fa-solid fa-heart"></i><span class="ch-brand-name"></span></button>
+        <div class="ch-side-brand"><button class="ch-brand" data-act="home" title="Home"><img class="ch-logo" src="${LOGO}" alt=""><span class="ch-brand-name"></span></button>
           <button class="ch-collapse" data-act="collapse" title="Collapse sidebar"><i class="fa-solid fa-chevron-left"></i></button></div>
         <button class="ch-rail-btn" data-act="home" title="Home"><i class="fa-solid fa-house"></i><span>Home</span></button>
         <button class="ch-rail-btn" data-act="chat" title="Current chat"><i class="fa-solid fa-comment-dots"></i><span>Chat</span></button>
@@ -589,7 +590,7 @@ function addSettingsUi() {
     $('#ch_portrait').prop('checked', s.portrait).on('change', function () { s.portrait = this.checked; ctx().saveSettingsDebounced(); renderPortrait(); });
     $('#ch_unified').prop('checked', s.unified !== false).on('change', function () { s.unified = this.checked; ctx().saveSettingsDebounced(); applyEnabled(); });
     $('#ch_tidy').prop('checked', s.tidyTop).on('change', function () { s.tidyTop = this.checked; ctx().saveSettingsDebounced(); applyEnabled(); });
-    $('#ch_site_name').val(s.siteName).on('input', function () { s.siteName = this.value.trim(); ctx().saveSettingsDebounced(); renderTop(); });
+    $('#ch_site_name').val(s.siteName).on('input', function () { s.siteName = this.value.trim(); ctx().saveSettingsDebounced(); renderTop(); applyBranding(); });
     $('#ch_home_start').prop('checked', s.openHomeOnStart).on('change', function () { s.openHomeOnStart = this.checked; ctx().saveSettingsDebounced(); });
 }
 
@@ -602,8 +603,17 @@ function registerCommand() {
     }));
 }
 
+function applyBranding() {
+    // browser-tab icon
+    let icon = document.querySelector('link[rel~="icon"]');
+    if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.appendChild(icon); }
+    icon.type = 'image/svg+xml'; icon.href = LOGO;
+    document.title = settings().siteName || 'Companions';
+}
+
 jQuery(async () => {
     const { eventSource, eventTypes } = ctx();
+    applyBranding();
     buildShell();
     addSettingsUi();
     registerCommand();
@@ -616,6 +626,7 @@ jQuery(async () => {
         if (ev) eventSource.on(ev, () => { if ($('body').hasClass('ch-home-open')) renderHome(); renderPortrait(); renderTop(); });
     }
     eventSource.on(eventTypes.APP_READY, () => {
+        applyBranding(); setTimeout(applyBranding, 1500);
         applyEnabled();
         if (settings().enabled && settings().openHomeOnStart && !ctx().chatId) showHome();
         setTimeout(refreshJobs, 3000);

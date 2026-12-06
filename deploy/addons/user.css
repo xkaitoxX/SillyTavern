@@ -1,0 +1,26 @@
+/* >>> companion-hub-brand >>>  (managed block - installed into data/_css/user.css; edit freely, re-install replaces only this block) */
+/* Loading screen and logos in the Companion Hub look. user.css loads before the app, so this also styles the splash. */
+#loader.splash-screen {
+  position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100dvh !important;
+  max-width: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 99999;
+  background: radial-gradient(900px 600px at 50% 35%, rgba(217, 139, 176, .18), transparent 70%), #130b13 !important;
+  backdrop-filter: none !important;
+}
+#loader.splash-screen .splash-logo,
+.welcomeHeaderLogo {
+  content: url("/scripts/extensions/third-party/companion-hub/logo.svg");
+}
+#loader.splash-screen .splash-logo {
+  width: 170px !important; height: 170px !important; max-width: 40vw; object-fit: contain;
+  filter: drop-shadow(0 10px 40px rgba(232, 168, 124, .35));
+  animation: ch-splash-float 3s ease-in-out infinite;
+}
+#loader.splash-screen::before {
+  content: "Companions"; position: absolute; top: calc(50% - 10px); left: 0; right: 0; text-align: center;
+  font: 800 2.1rem/1 "Segoe UI", system-ui, sans-serif; letter-spacing: .02em; color: #e8a87c;
+}
+#loader.splash-screen #load-spinner { color: #e8a87c !important; opacity: .9; }
+#loader.splash-screen .splash-message { color: rgba(236, 226, 232, .75) !important; font-weight: 500; letter-spacing: .04em; }
+@keyframes ch-splash-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@media (prefers-reduced-motion: reduce) { #loader.splash-screen .splash-logo { animation: none; } }
+/* <<< companion-hub-brand <<< */

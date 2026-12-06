@@ -349,3 +349,5 @@ body.ch-unified .mes .ch_name .name_text { color: var(--ch-accent); }
 /* keep the hub's own accent buttons filled under the unified button style */
 body.ch-unified .ch-new { background: var(--ch-accent) !important; color: #1a0f16 !important; border-color: var(--ch-accent) !important; }
 body.ch-unified .ch-new:hover { filter: brightness(1.08); }
+.ch-logo { width: 42px; height: 42px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 8px rgba(232, 168, 124, .3)); }
+body.ch-collapsed .ch-logo { width: 38px; height: 38px; }

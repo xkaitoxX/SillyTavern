@@ -129,3 +129,5 @@ Then compare `default/config.yaml` with `deploy/config/config.yaml` for any new 
   (server part: background manga → notes conversion with the local Ollama vision model).
   Requires `enableServerPlugins: true` in config.yaml (already set in deploy/config/config.yaml); restart after copying.
 * Job data: `data/default-user/manga-library/`. Finished notes: `data/default-user/user/files/manga-*.md` (Data Bank).
+* Branding: `deploy/addons/user.css` holds a marked `companion-hub-brand` block for `data/_css/user.css`
+  (loading screen + logo; user.css loads before the app). Logo: `deploy/addons/companion-hub/logo.svg` (original artwork).
