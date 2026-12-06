@@ -504,7 +504,14 @@ function attachFinished(job) {
 
 function fmtEta(job) {
     if (job.status === 'queued') return job.position > 0 ? `Waiting (#${job.position + 1} in line)` : 'Starting…';
-    if (job.status === 'summarising') return 'Writing the summary…';
+    if (job.status === 'summarising') {
+        const sm = job.summary;
+        if (!sm) return 'Writing the summary…';
+        const part = sm.steps > 1 ? `part ${sm.step} of ${sm.steps}` : '';
+        if (sm.phase === 'reading') return `Summary ${part ? part + ' - ' : ''}reading the page notes… (${sm.pct}% overall)`;
+        const left = sm.tps ? Math.max(0, Math.round(((sm.max * 0.6 - sm.tokens) + (sm.steps - sm.step) * 900) / sm.tps / 60)) : null;
+        return `Writing summary ${part ? part + ' - ' : ''}${sm.pct}%${left !== null ? ` · about ${left || '<1'} min left` : ''}`;
+    }
     if (job.status !== 'running') return '';
     if (!job.secPerPage) return 'Reading first page…';
     const m = Math.ceil(job.secPerPage * (job.total - job.done) / 60);
@@ -525,14 +532,14 @@ async function refreshJobs() {
     if (!manga.available) list.html('<div class="ch-empty" style="display:block">The Manga Library server part isn\'t switched on yet (server plugins disabled).</div>');
     else if (!jobs.length) list.html('<div class="ch-empty" style="display:block">Nothing yet - add your first manga above.</div>');
     else list.html(jobs.map(j => {
-        const pct = j.total ? Math.round(j.done / j.total * 100) : 0;
+        const pct = j.status === 'summarising' && j.summary ? j.summary.pct : (j.total ? Math.round(j.done / j.total * 100) : 0);
         const who = j.targetLabel || (j.target ? (ctx().characters.find(c => c.avatar === j.target)?.name || 'one character') : 'All characters');
         const pending = j.status === 'done' && !j.attached && String(j.target || '').startsWith('@chat:');
         const label = { uploading: 'Uploading', queued: 'Queued', running: 'Reading', summarising: 'Summarising', done: 'Ready', error: 'Error', cancelled: 'Cancelled' }[j.status] || j.status;
         const busy = ['queued', 'running', 'summarising'].includes(j.status);
         return `<div class="ch-job ch-job-${esc(j.status)}">
           <div class="ch-job-top"><b>${esc(j.title)}</b><span class="ch-badge">${esc(label)}</span></div>
-          <div class="ch-job-sub">${esc(who)} · ${j.total ? `${j.done}/${j.total} pages` : ''} ${esc(fmtEta(j))}${j.error ? ` · ${esc(j.error)}` : ''}</div>
+          <div class="ch-job-sub">${esc(who)} · ${j.total ? `${j.done}/${j.total} pages` : ''}${fmtEta(j) ? ` · ${esc(fmtEta(j))}` : ''}${j.error ? ` · ${esc(j.error)}` : ''}</div>
           ${busy || j.status === 'cancelled' ? `<div class="ch-bar"><i style="width:${pct}%"></i></div>` : ''}
           <div class="ch-job-acts">
             ${j.status === 'done' ? `<a class="menu_button" href="/${esc(j.output.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> View notes</a>` : ''}

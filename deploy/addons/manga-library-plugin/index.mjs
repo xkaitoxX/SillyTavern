@@ -120,7 +120,7 @@ async function shrink(buf) {
  * 5 minutes, and Node's fetch gives up if no response headers arrive within 300 s ("fetch failed").
  * With stream:true the headers arrive at once and tokens keep flowing.
  */
-async function ollama(url, model, prompt, image, maxTokens, ctx) {
+async function ollama(url, model, prompt, image, maxTokens, ctx, onPiece) {
     const message = { role: 'user', content: prompt };
     if (image) message.images = [image.toString('base64')];
     const body = { model, stream: true, think: false, keep_alive: '30m', messages: [message], options: { num_predict: maxTokens, num_ctx: ctx, temperature: 0.2 } };
@@ -139,6 +139,7 @@ async function ollama(url, model, prompt, image, maxTokens, ctx) {
             const d = JSON.parse(line);
             if (d.error) throw new Error(`Ollama: ${d.error}`);
             out += d.message?.content || '';
+            if (onPiece && !d.done) onPiece();
         }
     }
     if (buf.trim()) { const d = JSON.parse(buf); if (d.error) throw new Error(`Ollama: ${d.error}`); out += d.message?.content || ''; }
@@ -172,14 +173,51 @@ async function runJob(root, id) {
         st.done = i + 1;
         writeState(root, id, st);
     }
-    st.status = 'summarising'; writeState(root, id, st);
+    st.status = 'summarising';
     const chunks = [];
     let buf = '';
     notes.forEach((n, i) => { const block = `\n[Page ${i + 1}]\n${n}\n`; if (buf.length + block.length > 12000) { chunks.push(buf); buf = ''; } buf += block; });
     if (buf) chunks.push(buf);
+    const steps = chunks.length > 1 ? chunks.length + 1 : 1;   // one part per chunk, plus combining them
+    st.summary = { step: 0, steps, pct: 0, phase: 'reading', tps: 0 };
+    writeState(root, id, st);
+    let lastWrite = 0;
+    const part = async (prompt, maxTok) => {
+        st.summary.step += 1; st.summary.phase = 'reading'; st.summary.tokens = 0; st.summary.max = maxTok;
+        writeState(root, id, st);
+        let t0 = 0;
+        const text = await ollama(st.ollamaUrl, st.model, prompt, null, maxTok, 16384, () => {
+            if (cancelled.has(id)) throw new Error('cancelled');
+            const now = Date.now();
+            if (!t0) { t0 = now; st.summary.phase = 'writing'; }
+            st.summary.tokens += 1;
+            const secs = (now - t0) / 1000;
+            st.summary.tps = secs > 2 ? Math.round(st.summary.tokens / secs * 10) / 10 : 0;
+            // a part usually ends well before its token cap; ~60% of the cap is a realistic expectation
+            const partDone = Math.min(0.97, st.summary.tokens / (maxTok * 0.6));
+            st.summary.pct = Math.round(((st.summary.step - 1) + partDone) / steps * 100);
+            if (now - lastWrite > 2000) { lastWrite = now; writeState(root, id, st); }
+        });
+        st.summary.pct = Math.round(st.summary.step / steps * 100);
+        writeState(root, id, st);
+        return text;
+    };
     const partials = [];
-    for (const c of chunks) partials.push(await ollama(st.ollamaUrl, st.model, SUMMARY_PROMPT(c), null, 1200, 16384));
-    const summary = partials.length === 1 ? partials[0] : await ollama(st.ollamaUrl, st.model, SUMMARY_PROMPT(partials.join('\n\n')), null, 1500, 16384);
+    const partsPath = path.join(dir, 'summary-parts.json');
+    const saved = fs.existsSync(partsPath) ? JSON.parse(fs.readFileSync(partsPath, 'utf8')) : {};
+    try {
+        for (const [ci, c] of chunks.entries()) {
+            const key = `${chunks.length}:${ci}:${c.length}`;          // invalidated if the notes change
+            if (saved[key]) { partials.push(saved[key]); st.summary.step += 1; st.summary.pct = Math.round(st.summary.step / steps * 100); writeState(root, id, st); continue; }
+            const text = await part(SUMMARY_PROMPT(c), 1200);
+            saved[key] = text; fs.writeFileSync(partsPath, JSON.stringify(saved));
+            partials.push(text);
+        }
+    } catch (e) {
+        if (String(e.message) === 'cancelled') { cancelled.delete(id); st.status = 'cancelled'; writeState(root, id, st); return; }
+        throw e;
+    }
+    const summary = partials.length === 1 ? partials[0] : await part(SUMMARY_PROMPT(partials.join('\n\n')), 1500);
 
     const md = `# ${st.title} - roleplay reference\n\n${summary}\n\n---\n\n# Page notes\n` + notes.map((n, i) => `\n## Page ${i + 1}\n${n}\n`).join('');
     const filesDir = st.filesDir;
