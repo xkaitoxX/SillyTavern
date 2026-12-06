@@ -1,15 +1,19 @@
+/* Cormorant Garamond (SIL Open Font License, see fonts/OFL-LICENSE.txt) - bundled, no outside requests */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 500; font-display: swap; src: url("fonts/cormorant-garamond-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: swap; src: url("fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 500; font-display: swap; src: url("fonts/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
 /* Companion Hub - layout layer. Uses the active theme's colours, with the Velvet Night accent as fallback.
    Fixed elements are sized with top/left + width/height only: on phones SillyTavern's page setup makes
    bottom/right anchoring resolve against a collapsed box. */
 :root {
-  --ch-accent: var(--k-accent, #e8a87c);
-  --ch-accent2: var(--k-accent2, #d98bb0);
+  --ch-accent: var(--k-accent, #D6B779);
+  --ch-accent2: var(--k-accent2, #77B9C2);
   --ch-rail: 232px;
   --ch-bottom: 62px;
   --ch-pr: 0px;
   --ch-pw: 340px;
-  --ch-surface: color-mix(in srgb, var(--SmartThemeBlurTintColor, #1d1420) 92%, transparent);
-  --ch-solid: #130b13;
+  --ch-surface: color-mix(in srgb, var(--SmartThemeBlurTintColor, #141C2A) 92%, transparent);
+  --ch-solid: #090D17;
   --ch-text: var(--SmartThemeBodyColor, #eee);
   --ch-line: color-mix(in srgb, var(--ch-accent) 18%, transparent);
 }
@@ -50,7 +54,7 @@ body.ch-enabled.ch-tidy-top #top-settings-holder .drawer-content { pointer-event
 .ch-status .ch-dot { width: 9px; height: 9px; border-radius: 50%; background: #e5534b; box-shadow: 0 0 8px #e5534b; }
 .ch-status.ok .ch-dot { background: #46c46e; box-shadow: 0 0 8px #46c46e; }
 .ch-status:not(.ok) { border-color: color-mix(in srgb, #e5534b 55%, transparent); }
-.ch-settings-btn { background: var(--ch-accent); color: #1a0f16; border-color: var(--ch-accent); font-weight: 600; }
+.ch-settings-btn { background: var(--ch-accent); color: #090D17; border-color: var(--ch-accent); font-weight: 600; }
 .ch-status:hover, .ch-settings-btn:hover { filter: brightness(1.08); }
 
 /* ---------- settings menu ---------- */
@@ -126,12 +130,12 @@ body.ch-collapsed .ch-side-brand { flex-direction: column; justify-content: cent
 }
 .ch-home-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
 .ch-title { font-size: 1.6rem; font-weight: 700; letter-spacing: .01em; margin-right: auto; }
-.ch-new { border-radius: 22px !important; padding: 10px 18px !important; white-space: nowrap; background: var(--ch-accent) !important; color: #1a0f16 !important; font-weight: 600; border: none !important; }
+.ch-new { border-radius: 22px !important; padding: 10px 18px !important; white-space: nowrap; background: var(--ch-accent) !important; color: #090D17 !important; font-weight: 600; border: none !important; }
 
 .ch-chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 20px; }
 .ch-chip { all: unset; cursor: pointer; padding: 7px 15px; border-radius: 18px; font-size: .9rem; border: 1px solid color-mix(in srgb, var(--ch-text) 18%, transparent); color: var(--ch-text); opacity: .85; }
 .ch-chip:hover { border-color: var(--ch-accent); opacity: 1; }
-.ch-chip.active { background: var(--ch-accent); color: #1a0f16; border-color: var(--ch-accent); opacity: 1; font-weight: 600; }
+.ch-chip.active { background: var(--ch-accent); color: #090D17; border-color: var(--ch-accent); opacity: 1; font-weight: 600; }
 
 .ch-section-label { font-weight: 600; opacity: .7; margin: 6px 2px 10px; text-transform: uppercase; font-size: .78rem; letter-spacing: .08em; }
 .ch-recent { display: flex; gap: 14px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 18px; scrollbar-width: thin; }
@@ -257,60 +261,60 @@ body.ch-enabled.ch-manga-open #ch-manga {
    so it wins over any theme without editing it. Toggle: Extensions > Companion Hub > "Match panels".
    =================================================================================================== */
 body.ch-enabled.ch-unified {
-  --k-accent: #e8a87c;
-  --k-accent2: #d98bb0;
-  --ch-accent: #e8a87c;
-  --ch-accent2: #d98bb0;
-  --ch-text: #ece2e8;
-  --ch-solid: #130b13;
-  --ch-surface: rgba(22, 13, 22, .94);
-  --ch-line: rgba(232, 168, 124, .2);
-  --SmartThemeBodyColor: #ece2e8;
-  --SmartThemeEmColor: #c9acbe;
-  --SmartThemeUnderlineColor: #f0bea0;
-  --SmartThemeQuoteColor: #f4b28c;
-  --SmartThemeBlurTintColor: rgba(22, 13, 22, .96);
-  --SmartThemeChatTintColor: rgba(18, 10, 18, .72);
-  --SmartThemeUserMesBlurTintColor: rgba(130, 64, 98, .32);
-  --SmartThemeBotMesBlurTintColor: rgba(46, 27, 42, .66);
+  --k-accent: #D6B779;
+  --k-accent2: #77B9C2;
+  --ch-accent: #D6B779;
+  --ch-accent2: #77B9C2;
+  --ch-text: #EDEEF3;
+  --ch-solid: #090D17;
+  --ch-surface: rgba(20, 28, 42, .94);
+  --ch-line: rgba(214, 183, 121, .2);
+  --SmartThemeBodyColor: #EDEEF3;
+  --SmartThemeEmColor: #A9C8CE;
+  --SmartThemeUnderlineColor: #E7CF9C;
+  --SmartThemeQuoteColor: #E3C88E;
+  --SmartThemeBlurTintColor: rgba(20, 28, 42, .96);
+  --SmartThemeChatTintColor: rgba(9, 13, 23, .72);
+  --SmartThemeUserMesBlurTintColor: rgba(119, 185, 194, .32);
+  --SmartThemeBotMesBlurTintColor: rgba(24, 34, 50, .66);
   --SmartThemeShadowColor: rgba(0, 0, 0, .55);
-  --SmartThemeBorderColor: rgba(232, 168, 124, .22);
-  --SmartThemeFastUIBGColor: #170d17;
-  --SmartThemeCheckboxTickColor: #e8a87c;
+  --SmartThemeBorderColor: rgba(214, 183, 121, .22);
+  --SmartThemeFastUIBGColor: #0C1220;
+  --SmartThemeCheckboxTickColor: #D6B779;
 }
 
 /* panels & drawers */
 body.ch-unified .drawer-content, body.ch-unified #right-nav-panel, body.ch-unified #left-nav-panel,
 body.ch-unified #character_popup, body.ch-unified #world_popup {
-  background: rgba(22, 13, 22, .97) !important; border: 1px solid var(--ch-line) !important;
+  background: rgba(20, 28, 42, .97) !important; border: 1px solid var(--ch-line) !important;
   border-radius: 18px !important; box-shadow: 0 24px 60px rgba(0, 0, 0, .55) !important; backdrop-filter: blur(16px);
 }
 body.ch-unified .drawer-content h3, body.ch-unified .drawer-content h4, body.ch-unified .drawer-content h2,
 body.ch-unified .inline-drawer-header b, body.ch-unified .standoutHeader { color: var(--ch-accent); }
 body.ch-unified .inline-drawer-header { border-radius: 12px; padding: 6px 10px; background: rgba(255, 255, 255, .03); }
-body.ch-unified .inline-drawer-header:hover { background: rgba(232, 168, 124, .08); }
+body.ch-unified .inline-drawer-header:hover { background: rgba(214, 183, 121, .08); }
 body.ch-unified .inline-drawer-icon { color: var(--ch-accent); }
 
 /* form controls */
 body.ch-unified .text_pole, body.ch-unified select, body.ch-unified textarea.text_pole, body.ch-unified input[type="text"].text_pole,
 body.ch-unified input[type="number"], body.ch-unified input[type="search"].text_pole {
-  background: rgba(255, 255, 255, .045) !important; border: 1px solid rgba(232, 168, 124, .18) !important;
+  background: rgba(255, 255, 255, .045) !important; border: 1px solid rgba(214, 183, 121, .18) !important;
   border-radius: 10px !important; color: var(--ch-text) !important;
 }
-body.ch-unified .text_pole:focus, body.ch-unified select:focus, body.ch-unified textarea:focus { border-color: var(--ch-accent) !important; outline: none; box-shadow: 0 0 0 3px rgba(232, 168, 124, .15); }
-body.ch-unified select option { background: #1b1019; color: var(--ch-text); }
+body.ch-unified .text_pole:focus, body.ch-unified select:focus, body.ch-unified textarea:focus { border-color: var(--ch-accent) !important; outline: none; box-shadow: 0 0 0 3px rgba(214, 183, 121, .15); }
+body.ch-unified select option { background: #141C2A; color: var(--ch-text); }
 body.ch-unified input[type="checkbox"] { accent-color: var(--ch-accent); }
 body.ch-unified input[type="range"] { accent-color: var(--ch-accent); }
 
 /* buttons */
 body.ch-unified .menu_button, body.ch-unified .menu_button_icon {
-  background: rgba(255, 255, 255, .05) !important; border: 1px solid rgba(232, 168, 124, .22) !important;
+  background: rgba(255, 255, 255, .05) !important; border: 1px solid rgba(214, 183, 121, .22) !important;
   border-radius: 10px !important; color: var(--ch-text) !important; transition: background .15s, border-color .15s;
 }
-body.ch-unified .menu_button:hover, body.ch-unified .menu_button_icon:hover { background: rgba(232, 168, 124, .14) !important; border-color: var(--ch-accent) !important; }
+body.ch-unified .menu_button:hover, body.ch-unified .menu_button_icon:hover { background: rgba(214, 183, 121, .14) !important; border-color: var(--ch-accent) !important; }
 body.ch-unified .menu_button.active, body.ch-unified .menu_button.toggleEnabled, body.ch-unified #api_button_openai,
 body.ch-unified .popup-button-ok {
-  background: var(--ch-accent) !important; color: #1a0f16 !important; border-color: var(--ch-accent) !important; font-weight: 600;
+  background: var(--ch-accent) !important; color: #090D17 !important; border-color: var(--ch-accent) !important; font-weight: 600;
 }
 body.ch-unified .right_menu_button, body.ch-unified #rm_button_bar .menu_button { border-radius: 50% !important; }
 
@@ -322,34 +326,64 @@ body.ch-unified .online_status_indicator.success { background-color: #46c46e !im
 body.ch-unified .character_select, body.ch-unified .group_select, body.ch-unified .bogus_folder_select {
   border-radius: 14px !important; margin: 3px 4px !important; padding: 8px !important; border: 1px solid transparent !important;
 }
-body.ch-unified .character_select:hover, body.ch-unified .group_select:hover { background: rgba(232, 168, 124, .09) !important; border-color: var(--ch-line) !important; }
-body.ch-unified .character_select.selected, body.ch-unified #rm_print_characters_block .selected { background: rgba(232, 168, 124, .14) !important; border-color: var(--ch-accent) !important; outline: none; }
-body.ch-unified .character_select .avatar img, body.ch-unified .group_select .avatar img { border-radius: 50% !important; border: 2px solid rgba(232, 168, 124, .45); }
+body.ch-unified .character_select:hover, body.ch-unified .group_select:hover { background: rgba(214, 183, 121, .09) !important; border-color: var(--ch-line) !important; }
+body.ch-unified .character_select.selected, body.ch-unified #rm_print_characters_block .selected { background: rgba(214, 183, 121, .14) !important; border-color: var(--ch-accent) !important; outline: none; }
+body.ch-unified .character_select .avatar img, body.ch-unified .group_select .avatar img { border-radius: 50% !important; border: 2px solid rgba(214, 183, 121, .45); }
 body.ch-unified .character_select .ch_name, body.ch-unified .group_select .ch_name { font-weight: 600; }
-body.ch-unified .tag { border-radius: 10px !important; background: rgba(217, 139, 176, .22) !important; border-color: rgba(217, 139, 176, .35) !important; color: #fff !important; }
-body.ch-unified .tag.selected, body.ch-unified .tag.actionable.selected { background: var(--ch-accent) !important; color: #1a0f16 !important; }
+body.ch-unified .tag { border-radius: 10px !important; background: rgba(119, 185, 194, .22) !important; border-color: rgba(119, 185, 194, .35) !important; color: #fff !important; }
+body.ch-unified .tag.selected, body.ch-unified .tag.actionable.selected { background: var(--ch-accent) !important; color: #090D17 !important; }
 
 /* start page (welcome / recent chats) */
-body.ch-unified .welcomePanel { background: rgba(22, 13, 22, .9); border: 1px solid var(--ch-line); border-radius: 18px; padding: 14px 16px; }
+body.ch-unified .welcomePanel { background: rgba(20, 28, 42, .9); border: 1px solid var(--ch-line); border-radius: 18px; padding: 14px 16px; }
 body.ch-unified .welcomeHeaderTitle, body.ch-unified .recentChatsTitle { color: var(--ch-accent); }
 body.ch-unified .recentChat { border-radius: 14px !important; border: 1px solid var(--ch-line) !important; background: rgba(255, 255, 255, .03) !important; transition: background .15s, border-color .15s; }
-body.ch-unified .recentChat:hover { background: rgba(232, 168, 124, .08) !important; border-color: var(--ch-accent) !important; }
+body.ch-unified .recentChat:hover { background: rgba(214, 183, 121, .08) !important; border-color: var(--ch-accent) !important; }
 body.ch-unified .recentChat .avatar img { border-radius: 50% !important; }
 
 /* popups / dialogs and toasts */
 body.ch-unified dialog.popup, body.ch-unified .popup {
-  background: rgba(22, 13, 22, .98) !important; border: 1px solid var(--ch-line) !important; border-radius: 18px !important;
+  background: rgba(20, 28, 42, .98) !important; border: 1px solid var(--ch-line) !important; border-radius: 18px !important;
   box-shadow: 0 30px 80px rgba(0, 0, 0, .6) !important; color: var(--ch-text);
 }
 body.ch-unified #toast-container > div { border-radius: 14px !important; box-shadow: 0 12px 30px rgba(0, 0, 0, .45) !important; opacity: .97; }
 
 /* send bar and message area use the same palette */
-body.ch-unified #send_form { background: rgba(22, 13, 22, .9) !important; border-color: var(--ch-line) !important; }
+body.ch-unified #send_form { background: rgba(20, 28, 42, .9) !important; border-color: var(--ch-line) !important; }
 body.ch-unified .mes .ch_name .name_text { color: var(--ch-accent); }
 /* keep the hub's own accent buttons filled under the unified button style */
-body.ch-unified .ch-new { background: var(--ch-accent) !important; color: #1a0f16 !important; border-color: var(--ch-accent) !important; }
+body.ch-unified .ch-new { background: var(--ch-accent) !important; color: #090D17 !important; border-color: var(--ch-accent) !important; }
 body.ch-unified .ch-new:hover { filter: brightness(1.08); }
-.ch-logo { width: 42px; height: 42px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 8px rgba(232, 168, 124, .3)); }
+.ch-logo { width: 42px; height: 42px; object-fit: contain; flex: 0 0 auto; filter: drop-shadow(0 2px 8px rgba(214, 183, 121, .3)); }
 body.ch-collapsed .ch-logo { width: 38px; height: 38px; }
-/* Velvet Rose wordmark */
-.ch-brand { color: #e8c58a !important; font: 400 1.25rem/1.1 Georgia, "Times New Roman", serif !important; letter-spacing: .08em; }
+/* Mythweave wordmark */
+.ch-brand { color: #D6B779 !important; font: 600 1.45rem/1.1 "Cormorant Garamond", Georgia, serif !important; letter-spacing: .06em; }
+
+/* Mythweave headings */
+.ch-title, .ch-menu-head, .ch-portrait-name, #ch-manga .ch-title { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; letter-spacing: .03em; font-size: 1.9rem; }
+.ch-portrait-name { font-size: 1.7rem; }
+.ch-card-name { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 1.35rem; letter-spacing: .02em; }
+.ch-card.ch-mini .ch-card-name { font-size: 1.1rem; }
+body.ch-unified .mes .ch_name .name_text { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 1.15em; letter-spacing: .02em; }
+
+/* Mythweave over any theme's hard-coded chat colours (e.g. Velvet Night's plum gradients) */
+body.ch-unified {
+  background: radial-gradient(1200px 800px at 20% 0%, rgba(214, 183, 121, .07), transparent 60%),
+              radial-gradient(1000px 800px at 90% 100%, rgba(119, 185, 194, .07), transparent 60%), #090D17 fixed !important;
+}
+body.ch-unified #chat .mes[is_user="false"], body.ch-unified .mes[is_user="false"] {
+  background: linear-gradient(135deg, rgba(24, 34, 50, .78), rgba(17, 25, 38, .72)) !important;
+  border-color: rgba(214, 183, 121, .10) !important;
+}
+body.ch-unified #chat .mes[is_user="true"], body.ch-unified .mes[is_user="true"] {
+  background: linear-gradient(135deg, rgba(119, 185, 194, .16), rgba(78, 140, 150, .12)) !important;
+  border-color: rgba(119, 185, 194, .18) !important;
+}
+body.ch-unified .mes:hover { border-color: rgba(214, 183, 121, .35) !important; }
+body.ch-unified .mes .avatar img { border-color: rgba(214, 183, 121, .55) !important; box-shadow: 0 0 14px rgba(214, 183, 121, .22) !important; }
+body.ch-unified .mes[is_user="true"] .ch_name .name_text { color: #77B9C2 !important; }
+body.ch-unified #top-bar, body.ch-unified #send_form { background: rgba(20, 28, 42, .88) !important; }
+body.ch-unified #send_form:focus-within { border-color: #D6B779 !important; box-shadow: 0 0 0 3px rgba(214, 183, 121, .15), 0 8px 28px rgba(0, 0, 0, .4) !important; }
+body.ch-unified #send_but, body.ch-unified #mes_continue { color: #D6B779 !important; }
+body.ch-unified .mes_text q, body.ch-unified .mes_text .quote { color: #E3C88E; }
+body.ch-unified ::-webkit-scrollbar-thumb { background: rgba(214, 183, 121, .35) !important; }
+body.ch-unified * { scrollbar-color: rgba(214, 183, 121, .4) transparent; }

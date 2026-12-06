@@ -8,7 +8,7 @@
  */
 const MODULE = 'companion_hub';
 const LOGO = '/scripts/extensions/third-party/companion-hub/logo.svg';
-const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Velvet Rose' };
+const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Mythweave' };
 
 /* Settings menu: every original top-bar panel, grouped and labelled. [drawer element id, icon, label, hint] */
 const MENU = [
@@ -34,7 +34,7 @@ const ctx = () => SillyTavern.getContext();
 const settings = () => {
     const ext = ctx().extensionSettings;
     ext[MODULE] = Object.assign({}, DEFAULTS, ext[MODULE] || {});
-    if (ext[MODULE].siteName === 'Companions') ext[MODULE].siteName = 'Velvet Rose';   // previous default
+    if (['Companions', 'Velvet Rose'].includes(ext[MODULE].siteName)) ext[MODULE].siteName = 'Mythweave';   // previous defaults
     return ext[MODULE];
 };
 
@@ -87,7 +87,7 @@ function buildShell() {
     const home = $(`
       <section id="ch-home" aria-label="Characters">
         <header class="ch-home-head">
-          <div class="ch-title">Your Companions</div>
+          <div class="ch-title">Your Worlds &amp; Characters</div>
           <button class="ch-new menu_button" data-act="create"><i class="fa-solid fa-plus"></i> New character</button>
         </header>
         <div class="ch-chips"></div>
@@ -239,7 +239,7 @@ function renderPortrait() {
 
 function renderTop() {
     const c = ctx();
-    $('#ch-rail .ch-brand-name').text(settings().siteName || 'Velvet Rose');
+    $('#ch-rail .ch-brand-name').text(settings().siteName || 'Mythweave');
     renderSideRecent();
     let who = '';
     if (c.groupId) who = (c.groups.find(g => String(g.id) === String(c.groupId)) || {}).name || '';
@@ -609,7 +609,7 @@ function applyBranding() {
     let icon = document.querySelector('link[rel~="icon"]');
     if (!icon) { icon = document.createElement('link'); icon.rel = 'icon'; document.head.appendChild(icon); }
     icon.type = 'image/svg+xml'; icon.href = LOGO;
-    document.title = settings().siteName || 'Velvet Rose';
+    document.title = settings().siteName || 'Mythweave';
 }
 
 jQuery(async () => {

@@ -1,32 +1,43 @@
 /* >>> companion-hub-brand >>>  (managed block - installed into data/_css/user.css; edit freely, re-install replaces only this block) */
-/* Velvet Rose loading screen and logos. user.css loads before the app, so this also styles the splash. */
+/* Mythweave loading screen and logos. user.css loads before the app, so this also styles the splash. */
+@font-face { font-family: "Cormorant Garamond"; font-style: normal; font-weight: 600; font-display: swap; src: url("/scripts/extensions/third-party/companion-hub/fonts/cormorant-garamond-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Cormorant Garamond"; font-style: italic; font-weight: 500; font-display: swap; src: url("/scripts/extensions/third-party/companion-hub/fonts/cormorant-garamond-latin-500-italic.woff2") format("woff2"); }
 #loader.splash-screen {
   position: fixed !important; top: 0 !important; left: 0 !important; width: 100vw !important; height: 100dvh !important;
-  max-width: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 99999;
-  background: radial-gradient(700px 520px at 50% 38%, rgba(150, 38, 72, .38), transparent 70%),
-              radial-gradient(1200px 900px at 50% 120%, rgba(226, 184, 116, .08), transparent 60%), #0f0609 !important;
-  backdrop-filter: none !important; gap: 2.4rem !important;
+  max-width: none !important; margin: 0 !important; border-radius: 0 !important; z-index: 99999; gap: 0 !important;
+  backdrop-filter: none !important;
+  background:
+    radial-gradient(1px 1px at 12% 22%, rgba(255,255,255,.7), transparent 60%), radial-gradient(1px 1px at 78% 14%, rgba(255,255,255,.5), transparent 60%),
+    radial-gradient(1.5px 1.5px at 64% 78%, rgba(255,255,255,.55), transparent 60%), radial-gradient(1px 1px at 30% 70%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1px 1px at 88% 52%, rgba(255,255,255,.5), transparent 60%), radial-gradient(1px 1px at 46% 8%, rgba(255,255,255,.4), transparent 60%),
+    radial-gradient(1.2px 1.2px at 8% 88%, rgba(255,255,255,.45), transparent 60%), radial-gradient(1px 1px at 92% 84%, rgba(255,255,255,.35), transparent 60%),
+    radial-gradient(1px 1px at 22% 46%, rgba(119,185,194,.6), transparent 60%), radial-gradient(1px 1px at 70% 36%, rgba(214,183,121,.6), transparent 60%),
+    radial-gradient(720px 520px at 50% 36%, rgba(214, 183, 121, .14), transparent 70%),
+    radial-gradient(1100px 800px at 50% 120%, rgba(119, 185, 194, .10), transparent 60%), #090D17 !important;
 }
 #loader.splash-screen .splash-logo,
 .welcomeHeaderLogo {
   content: url("/scripts/extensions/third-party/companion-hub/logo.svg");
 }
 #loader.splash-screen .splash-logo {
-  width: 190px !important; height: 190px !important; max-width: 46vw; object-fit: contain;
-  filter: drop-shadow(0 12px 40px rgba(194, 73, 106, .45)) drop-shadow(0 0 18px rgba(226, 184, 116, .18));
-  animation: vr-splash-breathe 3.6s ease-in-out infinite;
+  width: 210px !important; height: 210px !important; max-width: 50vw; object-fit: contain; margin-top: -120px;
+  filter: drop-shadow(0 10px 36px rgba(214, 183, 121, .30));
 }
 #loader.splash-screen::before {
-  content: "Velvet Rose"; position: absolute; top: calc(50% + 34px); left: 0; right: 0; text-align: center;
-  font: 400 2.4rem/1 Georgia, "Times New Roman", serif; letter-spacing: .14em; color: #e8c58a;
-  text-shadow: 0 2px 18px rgba(226, 184, 116, .25);
+  content: "Mythweave"; position: absolute; top: calc(50% + 40px); left: 0; right: 0; text-align: center;
+  font: 600 3rem/1.35 "Cormorant Garamond", Georgia, serif; letter-spacing: .1em; color: #D6B779;
+  text-shadow: 0 2px 20px rgba(214, 183, 121, .25);
 }
+#loader.splash-screen #load-spinner { display: none !important; }
+/* golden thread */
 #loader.splash-screen::after {
-  content: ""; position: absolute; top: calc(50% + 92px); left: calc(50% - 90px); width: 180px; height: 1px;
-  background: linear-gradient(90deg, transparent, #e2b874, transparent);
+  content: ""; position: absolute; top: calc(50% + 172px); left: calc(50% - 110px); width: 220px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent 0%, transparent 30%, #F0DDB0 50%, transparent 70%, transparent 100%) 0 0 / 300% 100%,
+              rgba(214, 183, 121, .18);
+  animation: mw-thread 2.4s ease-in-out infinite;
 }
-#loader.splash-screen #load-spinner { color: #e2b874 !important; opacity: .85; margin-top: 7.5rem; }
-#loader.splash-screen .splash-message { color: rgba(240, 220, 200, .6) !important; font: italic 400 1rem Georgia, serif !important; letter-spacing: .08em; }
-@keyframes vr-splash-breathe { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-6px) scale(1.02); } }
-@media (prefers-reduced-motion: reduce) { #loader.splash-screen .splash-logo { animation: none; } }
+#loader.splash-screen .splash-message { position: absolute; top: calc(50% + 118px); left: 0; right: 0; text-align: center; font-size: 0 !important; margin: 0; }
+#loader.splash-screen .splash-message::after { content: "Every world begins with a story"; font: italic 500 1.35rem "Cormorant Garamond", Georgia, serif; letter-spacing: .06em; color: #A9D2D8; }
+@keyframes mw-thread { 0% { background-position: 100% 0, 0 0; } 100% { background-position: 0% 0, 0 0; } }
+@media (prefers-reduced-motion: reduce) { #loader.splash-screen::after { animation: none; } }
 /* <<< companion-hub-brand <<< */
