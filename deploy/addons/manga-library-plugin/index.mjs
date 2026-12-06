@@ -115,14 +115,34 @@ async function shrink(buf) {
     return img.getBuffer(JimpMime.jpeg, { quality: 85, jpegColorSpace: 'ycbcr' });
 }
 
+/**
+ * Ask Ollama and return the full reply. Uses streaming: on a CPU a long summary can take well over
+ * 5 minutes, and Node's fetch gives up if no response headers arrive within 300 s ("fetch failed").
+ * With stream:true the headers arrive at once and tokens keep flowing.
+ */
 async function ollama(url, model, prompt, image, maxTokens, ctx) {
     const message = { role: 'user', content: prompt };
     if (image) message.images = [image.toString('base64')];
-    const body = { model, stream: false, think: false, keep_alive: '30m', messages: [message], options: { num_predict: maxTokens, num_ctx: ctx, temperature: 0.2 } };
-    let res = await fetch(`${url}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    if (res.status === 400) { delete body.think; res = await fetch(`${url}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); }
+    const body = { model, stream: true, think: false, keep_alive: '30m', messages: [message], options: { num_predict: maxTokens, num_ctx: ctx, temperature: 0.2 } };
+    const post = () => fetch(`${url}/api/chat`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    let res = await post();
+    if (res.status === 400) { delete body.think; res = await post(); }
     if (!res.ok) throw new Error(`Ollama ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    return (await res.json()).message?.content?.trim() || '';
+    const decoder = new TextDecoder();
+    let buf = '', out = '';
+    for await (const chunk of res.body) {
+        buf += decoder.decode(chunk, { stream: true });
+        let nl;
+        while ((nl = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, nl).trim(); buf = buf.slice(nl + 1);
+            if (!line) continue;
+            const d = JSON.parse(line);
+            if (d.error) throw new Error(`Ollama: ${d.error}`);
+            out += d.message?.content || '';
+        }
+    }
+    if (buf.trim()) { const d = JSON.parse(buf); if (d.error) throw new Error(`Ollama: ${d.error}`); out += d.message?.content || ''; }
+    return out.trim();
 }
 
 async function runJob(root, id) {
@@ -234,6 +254,11 @@ export async function init(router) {
         const root = libRoot(req);
         if (!fs.existsSync(root)) return res.send([]);
         const jobs = fs.readdirSync(root).filter(validId).map(id => { try { return readState(root, id); } catch { return null; } }).filter(Boolean);
+        // uploads that never finished (browser closed, failed upload) -> show as failed instead of hanging forever
+        for (const j of jobs) if (j.status === 'uploading' && Date.now() - j.created > 30 * 60 * 1000) {
+            j.status = 'error'; j.error = 'Upload did not finish - remove this and add the file again';
+            try { writeState(root, j.id, j); } catch { /* ignore */ }
+        }
         // resume work interrupted by a restart
         for (const j of jobs) if (['running', 'queued', 'summarising'].includes(j.status) && working?.id !== j.id && !queue.some(q => q.id === j.id)) enqueue(root, j.id);
         res.send(jobs.map(({ filesDir, ...j }) => ({ ...j, position: queue.findIndex(q => q.id === j.id) })).sort((a, b) => b.created - a.created));
