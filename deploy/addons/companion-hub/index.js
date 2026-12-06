@@ -7,7 +7,7 @@
  * or with the /hub slash command.
  */
 const MODULE = 'companion_hub';
-const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, siteName: 'Companions' };
+const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Companions' };
 
 /* Settings menu: every original top-bar panel, grouped and labelled. [drawer element id, icon, label, hint] */
 const MENU = [
@@ -561,8 +561,8 @@ async function refreshJobs() {
 
 function applyEnabled() {
     const s = settings();
-    $('body').toggleClass('ch-enabled', s.enabled).toggleClass('ch-tidy-top', s.enabled && s.tidyTop).toggleClass('ch-collapsed', Boolean(s.collapsed));
-    if (!s.enabled) { $('body').removeClass('ch-home-open ch-has-portrait ch-menu-open'); return; }
+    $('body').toggleClass('ch-enabled', s.enabled).toggleClass('ch-tidy-top', s.enabled && s.tidyTop).toggleClass('ch-collapsed', Boolean(s.collapsed)).toggleClass('ch-unified', s.enabled && s.unified !== false);
+    if (!s.enabled) { $('body').removeClass('ch-home-open ch-has-portrait ch-menu-open ch-unified'); return; }
     renderPortrait();
     renderTop();
 }
@@ -578,6 +578,7 @@ function addSettingsUi() {
             <label class="checkbox_label"><input type="checkbox" id="ch_portrait"> Show character portrait beside the chat (wide screens)</label>
             <label class="checkbox_label"><input type="checkbox" id="ch_home_start"> Open the character gallery when the site loads</label>
             <label class="checkbox_label"><input type="checkbox" id="ch_tidy"> Tidy top bar (labelled Settings menu instead of icons)</label>
+            <label class="checkbox_label"><input type="checkbox" id="ch_unified"> Match all panels to the Companion Hub colours</label>
             <label>Site name <input type="text" id="ch_site_name" class="text_pole" maxlength="40"></label>
             <small>Everything in the original interface still works; this only adds a home page, side bar and portrait. Command: <code>/hub</code></small>
           </div>
@@ -586,6 +587,7 @@ function addSettingsUi() {
     $('#extensions_settings2').append(html);
     $('#ch_enabled').prop('checked', s.enabled).on('change', function () { s.enabled = this.checked; ctx().saveSettingsDebounced(); applyEnabled(); });
     $('#ch_portrait').prop('checked', s.portrait).on('change', function () { s.portrait = this.checked; ctx().saveSettingsDebounced(); renderPortrait(); });
+    $('#ch_unified').prop('checked', s.unified !== false).on('change', function () { s.unified = this.checked; ctx().saveSettingsDebounced(); applyEnabled(); });
     $('#ch_tidy').prop('checked', s.tidyTop).on('change', function () { s.tidyTop = this.checked; ctx().saveSettingsDebounced(); applyEnabled(); });
     $('#ch_site_name').val(s.siteName).on('input', function () { s.siteName = this.value.trim(); ctx().saveSettingsDebounced(); renderTop(); });
     $('#ch_home_start').prop('checked', s.openHomeOnStart).on('change', function () { s.openHomeOnStart = this.checked; ctx().saveSettingsDebounced(); });
