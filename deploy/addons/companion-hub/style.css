@@ -387,3 +387,22 @@ body.ch-unified #send_but, body.ch-unified #mes_continue { color: #D6B779 !impor
 body.ch-unified .mes_text q, body.ch-unified .mes_text .quote { color: #E3C88E; }
 body.ch-unified ::-webkit-scrollbar-thumb { background: rgba(214, 183, 121, .35) !important; }
 body.ch-unified * { scrollbar-color: rgba(214, 183, 121, .4) transparent; }
+
+/* ---------- story mode switch ---------- */
+.ch-modes { display: flex; gap: 2px; padding: 3px; border-radius: 20px; border: 1px solid var(--ch-line); background: rgba(255, 255, 255, .03); flex: 0 0 auto; }
+.ch-mode { all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 16px; font-size: .86rem; color: var(--ch-text); opacity: .7; white-space: nowrap; transition: background .15s, opacity .15s; }
+.ch-mode:hover { opacity: 1; background: rgba(214, 183, 121, .10); }
+.ch-mode.active { opacity: 1; background: var(--ch-accent); color: #090D17; font-weight: 600; }
+.ch-top-char:empty + .ch-modes { margin-left: auto; }
+@media (max-width: 1000px) {
+  .ch-mode span { display: none; }
+  .ch-mode { padding: 0 9px; height: 30px; }
+}
+@media (max-width: 1000px) {
+  #ch-topbar { overflow: hidden; }
+  .ch-top-search { flex: 1 1 0; min-width: 0; max-width: none; padding: 0 10px; gap: 6px; }
+  .ch-top-search input::placeholder { font-size: .85rem; }
+  .ch-modes { padding: 2px; gap: 0; }
+  .ch-mode { padding: 0 7px; height: 30px; }
+  .ch-status, .ch-settings-btn { flex: 0 0 auto; padding: 0 9px; }
+}

@@ -8,7 +8,7 @@
  */
 const MODULE = 'companion_hub';
 const LOGO = '/scripts/extensions/third-party/companion-hub/logo.svg';
-const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Mythweave' };
+const DEFAULTS = { enabled: true, portrait: true, openHomeOnStart: true, tidyTop: true, unified: true, siteName: 'Mythweave', mode: null };
 
 /* Settings menu: every original top-bar panel, grouped and labelled. [drawer element id, icon, label, hint] */
 const MENU = [
@@ -39,6 +39,22 @@ const settings = () => {
 };
 
 const state = { query: '', filter: 'all' };
+
+/* Story modes: one click changes speed vs depth. DeepSeek model names apply only when DeepSeek is the provider. */
+const MODES = {
+    fast: {
+        label: 'Fast', icon: 'fa-bolt', model: 'deepseek-flash', reasoning: false, maxTokens: 450, context: 16384, chatMemory: false,
+        hint: 'Quick, shorter replies. Good for casual chat and fast back-and-forth.',
+    },
+    balanced: {
+        label: 'Balanced', icon: 'fa-scale-balanced', model: 'deepseek-flash', reasoning: false, maxTokens: 800, context: 32768, chatMemory: true,
+        hint: 'Normal replies with more story memory. Recommended for most roleplay.',
+    },
+    deep: {
+        label: 'Deep', icon: 'fa-wand-magic-sparkles', model: 'deepseek-v4-pro', reasoning: true, maxTokens: 2500, context: 65536, chatMemory: true,
+        hint: 'Smarter model that thinks before replying and remembers much more. Slower and about 4x the cost per message.',
+    },
+};
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const avatarUrl = (file) => `/characters/${encodeURIComponent(file)}`;
 const thumbUrl = (file) => ctx().getThumbnailUrl('avatar', file);
@@ -149,6 +165,9 @@ function buildShell() {
       <header id="ch-topbar">
         <label class="ch-top-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="Search characters…" autocomplete="off"></label>
         <div class="ch-top-char" title="Current character"></div>
+        <div class="ch-modes" role="group" aria-label="Story mode">
+          ${Object.entries(MODES).map(([k, m]) => `<button class="ch-mode" data-mode="${k}" title="${m.label}: ${m.hint}"><i class="fa-solid ${m.icon}"></i><span>${m.label}</span></button>`).join('')}
+        </div>
         <button class="ch-status" data-act="connect" title="AI connection"><span class="ch-dot"></span><span class="ch-status-text"></span></button>
         <button class="ch-settings-btn" data-act="menu" title="Settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
       </header>
@@ -159,6 +178,7 @@ function buildShell() {
     $('body').append(rail, home, manga, portrait, top);
     bindManga();
     $(document).on('click', '#ch-topbar [data-act], #ch-menu [data-act]', onAction);
+    $(document).on('click', '#ch-topbar .ch-mode', function () { applyMode($(this).data('mode')); });
     $(document).on('click', '#ch-menu .ch-menu-item', function () {
         const d = $(this).data('drawer');
         if (d === '@manga') { closeMenu(); showManga(); } else openDrawer(d);
@@ -323,6 +343,49 @@ async function onAction(e) {
         case 'newchat': await ctx().executeSlashCommandsWithOptions('/newchat'); break;
         case 'edit': openRightPanel('#rm_button_selected_ch'); break;
     }
+}
+
+/* ---------------- Story modes ---------------- */
+
+function renderModes() {
+    const cur = settings().mode;
+    $('#ch-topbar .ch-mode').each(function () { $(this).toggleClass('active', $(this).data('mode') === cur); });
+}
+
+async function applyMode(key, quiet = false) {
+    const m = MODES[key];
+    if (!m) return;
+    const { oai_settings } = await import('/scripts/openai.js');
+    const c = ctx();
+    const changes = [];
+
+    // model (DeepSeek only, and only if that model is offered)
+    if (oai_settings.chat_completion_source === 'deepseek') {
+        const sel = $('#model_deepseek_select');
+        if (sel.find(`option[value="${m.model}"]`).length) {
+            if (oai_settings.deepseek_model !== m.model) { sel.val(m.model).trigger('change'); changes.push(`model ${m.model}`); }
+        } else if (!quiet) toastr.info(`Model ${m.model} isn't in your list right now - kept ${oai_settings.deepseek_model}.`);
+    }
+    // thinking before replying
+    oai_settings.show_thoughts = m.reasoning;
+    $('#openai_show_thoughts').prop('checked', m.reasoning);
+    // memory window and reply length
+    if (!oai_settings.max_context_unlocked) { oai_settings.max_context_unlocked = true; $('#oai_max_context_unlocked').prop('checked', true); }
+    $('#openai_max_context').attr('max', Math.max(Number($('#openai_max_context').attr('max')) || 0, m.context));
+    oai_settings.openai_max_context = m.context;
+    $('#openai_max_context').val(m.context); $('#openai_max_context_counter').val(m.context);
+    oai_settings.openai_max_tokens = m.maxTokens;
+    $('#openai_max_tokens').val(m.maxTokens);
+    // long-term chat memory search (runs on this PC; off in Fast mode for speed)
+    const ext = c.extensionSettings;
+    if (ext.vectors) { ext.vectors.enabled_chats = m.chatMemory; $('#vectors_enabled_chats').prop('checked', m.chatMemory); }
+    // running story summary must use the main AI (the old 'extras' service is not running)
+    if (ext.memory && ext.memory.source !== 'main') { ext.memory.source = 'main'; $('#summary_source').val('main').trigger('change'); changes.push('summaries on'); }
+
+    settings().mode = key;
+    c.saveSettingsDebounced();
+    renderModes();
+    if (!quiet) toastr.success(m.hint, `${m.label} mode`);
 }
 
 /* ---------------- Manga Library ---------------- */
@@ -627,7 +690,7 @@ jQuery(async () => {
         if (ev) eventSource.on(ev, () => { if ($('body').hasClass('ch-home-open')) renderHome(); renderPortrait(); renderTop(); });
     }
     eventSource.on(eventTypes.APP_READY, () => {
-        applyBranding(); setTimeout(applyBranding, 1500);
+        applyBranding(); setTimeout(applyBranding, 1500); renderModes();
         applyEnabled();
         if (settings().enabled && settings().openHomeOnStart && !ctx().chatId) showHome();
         setTimeout(refreshJobs, 3000);
