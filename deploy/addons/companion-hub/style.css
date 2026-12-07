@@ -429,3 +429,21 @@ body.ch-enabled.ch-story-open #ch-story { display: block; }
   .ch-status, .ch-settings-btn { flex: 0 0 auto; padding: 0 9px; }
   #ch-story { top: calc(100dvh - var(--ch-bottom) - min(78dvh, 640px)); left: 0; width: 100dvw; height: min(78dvh, 640px); max-height: none; border-radius: 20px 20px 0 0; }
 }
+
+/* ---------- story memory ---------- */
+.ch-mem { font-size: .86rem; opacity: .85; margin: 6px 0 2px; display: flex; gap: 7px; align-items: center; }
+.ch-mem i { color: var(--ch-accent); }
+.ch-mem-ok { color: #46c46e; opacity: 1; } .ch-mem-ok i { color: #46c46e; }
+.ch-mem-err { color: #e5534b; opacity: 1; } .ch-mem-err i { color: #e5534b; }
+.ch-mem-none { opacity: .6; }
+.ch-story-mem { font-size: .82rem; color: var(--ch-accent); margin: 2px 4px 8px; }
+.ch-story-mem:empty { display: none; }
+#ch-memedit { position: fixed; inset: 0; z-index: 4000; background: rgba(4, 6, 12, .7); display: flex; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.ch-memedit-card { width: min(820px, 100%); height: min(86dvh, 860px); display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 14px; box-sizing: border-box;
+  border-radius: 18px; background: var(--ch-solid); color: var(--ch-text); border: 1px solid var(--ch-line); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+.ch-memedit-sub { margin: 0 4px; font-size: .86rem; opacity: .7; }
+#ch-memedit textarea { flex: 1; resize: none; font-size: .92rem; line-height: 1.5; padding: 12px; border-radius: 12px; min-height: 0; }
+.ch-memedit-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.ch-memedit-count { margin-right: auto; font-size: .8rem; opacity: .6; }
+.ch-save { background: var(--ch-accent) !important; color: #090D17 !important; font-weight: 600; border: none !important; }
+@media (max-width: 1000px) { #ch-memedit { padding: 0; } .ch-memedit-card { height: 100dvh; border-radius: 0; } }

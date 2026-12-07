@@ -116,18 +116,20 @@ function buildShell() {
     const manga = $(`
       <section id="ch-manga" aria-label="Manga Library">
         <div class="ch-home-head"><div class="ch-title">Manga Library</div></div>
-        <p class="ch-manga-intro">Add a manga and your PC reads it page by page in the background, then gives the notes to your characters
-          (Data Bank). You can close this page while it works.</p>
+        <p class="ch-manga-intro">Add a manga, a written story or your own list of tasks and rules. Your PC reads it in the background and writes a
+          <b>story memory</b> - the storyline, each character's personality, tags, way of talking, roles, rules and duties - that your characters keep
+          in mind. Add several to one chat and they're remembered together. You can close this page while it works.</p>
         <div class="ch-manga-form">
           <label class="ch-drop" tabindex="0">
-            <input type="file" multiple accept=".cbz,.zip,.pdf,application/pdf,image/*" hidden>
+            <input type="file" multiple accept=".cbz,.zip,.pdf,application/pdf,image/*,.txt,.md,text/plain" hidden>
             <i class="fa-solid fa-cloud-arrow-up"></i>
             <b>Choose or drop files</b>
-            <small>.cbz, .zip or .pdf volumes, or page images (several at once is fine)</small>
+            <small>Manga: .cbz, .zip, .pdf or page images · Stories and task lists: .txt or .md</small>
             <span class="ch-drop-files"></span>
           </label>
           <div class="ch-manga-fields">
-            <label>Title <input type="text" class="text_pole ch-m-title" maxlength="100" placeholder="e.g. My Manga - Volume 1"></label>
+            <label>Title <input type="text" class="text_pole ch-m-title" maxlength="100" placeholder="e.g. My Manga - Volume 1, or House rules"></label>
+            <label>Or write / paste a story or task list <textarea class="text_pole ch-m-text" rows="4" placeholder="Paste a story, or write tasks, rules and duties - one per line"></textarea></label>
             <label>Use it for <select class="text_pole ch-m-target"></select>
               <small class="ch-m-target-hint"></small></label>
             <label>Reading mode <select class="text_pole ch-m-model">
@@ -138,8 +140,8 @@ function buildShell() {
             <div class="ch-m-upload"></div>
           </div>
         </div>
-        <div class="ch-manga-tip"><i class="fa-solid fa-lightbulb"></i> For characters to use the notes, turn on <b>Extensions → Vector Storage</b> and tick its option for files / Data Bank.</div>
-        <div class="ch-section-label">Your manga</div>
+        <div class="ch-manga-tip"><i class="fa-solid fa-lightbulb"></i> The reading mode only matters for manga pages. Open <b>Story memory</b> on any item to read or correct what your characters remember.</div>
+        <div class="ch-section-label">Your library</div>
         <div class="ch-manga-jobs"></div>
       </section>`);
     const portrait = $(`
@@ -174,6 +176,7 @@ function buildShell() {
         <div class="ch-pace-list">
           ${Object.entries(PACES).map(([k, p]) => `<button class="ch-pace" data-pace="${k}"><i class="fa-solid ${p.icon}"></i><span><b>${p.label}</b><small>${p.hint}</small></span></button>`).join('')}
         </div>
+        <div class="ch-story-mem"></div>
         <button class="ch-push" data-act="push"><i class="fa-solid fa-forward"></i><span><b>Move the story on</b><small>Next reply brings a new event or twist</small></span></button>
       </div>
       <div id="ch-menu" role="menu" aria-label="Settings">
@@ -357,6 +360,19 @@ async function onAction(e) {
 
 /* ---------------- Story pace ---------------- */
 
+// Chat memory: the Summarize extension keeps a running summary of the conversation (every ~10 messages).
+// It was pointed at the old "Extras" service, which isn't running, so nothing was being remembered. Done once.
+function enableChatMemory() {
+    const s = settings();
+    if (s.chatMemoryOn) return;
+    const mem = ctx().extensionSettings.memory;
+    if (!mem) return;
+    if (mem.source !== 'main') { mem.source = 'main'; $('#summary_source').val('main').trigger('change'); }
+    if (!mem.promptWords || mem.promptWords < 300) { mem.promptWords = 300; $('#memory_prompt_words').val(300).trigger('input'); }
+    s.chatMemoryOn = true;
+    ctx().saveSettingsDebounced();
+}
+
 function currentPace() {
     const c = ctx();
     const p = c.chatId ? c.chatMetadata?.ch_pace : null;
@@ -402,7 +418,7 @@ function togglePush() {
 /* ---------------- Manga Library ---------------- */
 
 const API = '/api/plugins/manga-library';
-const manga = { files: [], timer: null, available: true, jobs: [] };
+const manga = { files: [], timer: null, available: true, jobs: [], loaded: false };
 
 function showManga() {
     $('body').removeClass('ch-home-open').addClass('ch-manga-open');
@@ -456,8 +472,10 @@ function bindManga() {
     const root = $('#ch-manga');
     const input = root.find('input[type=file]');
     const setFiles = (list) => {
-        manga.files = [...list].filter(f => /\.(cbz|zip|pdf|jpe?g|png|webp|gif|bmp)$/i.test(f.name));
-        const total = manga.files.reduce((n, f) => n + f.size, 0);
+        manga.files = [...list].filter(f => /\.(cbz|zip|pdf|jpe?g|png|webp|gif|bmp|txt|md|markdown)$/i.test(f.name));
+        const files = [...manga.files];
+        if (pasted) files.push(new File([pasted], 'written.txt', { type: 'text/plain' }));
+        const total = files.reduce((n, f) => n + f.size, 0);
         root.find('.ch-drop-files').text(manga.files.length ? `${manga.files.length} file(s), ${(total / 1048576).toFixed(1)} MB` : '');
         if (manga.files.length && !root.find('.ch-m-title').val()) root.find('.ch-m-title').val(manga.files[0].name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' '));
     };
@@ -472,10 +490,16 @@ function bindManga() {
         const job = manga.jobs.find(j => j.id === $(this).data('addchat'));
         if (job && addToCurrentChat(job)) refreshJobs();
     });
+    root.on('click', '[data-memory]', function () { openMemoryEditor($(this).data('memory')); });
     root.on('click', '[data-job-act]', async function () {
         const act = $(this).data('job-act'), id = $(this).data('id');
         if (act === 'delete' && !confirm('Remove this from the list? The notes stay in your Data Bank.')) return;
-        await fetch(`${API}/${act}/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+        const job = manga.jobs.find(j => j.id === id);
+        if (act === 'remember' && job?.memory?.status === 'done' && !confirm(job.memory.edited
+            ? 'Rebuild the story memory from the manga notes? Your edits to it will be replaced.'
+            : 'Rebuild the story memory from the manga notes?')) return;
+        const res = await fetch(`${API}/${act}/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
+        if (!res.ok) toastr.error(await res.text(), 'Manga Library');
         refreshJobs();
     });
 }
@@ -517,20 +541,24 @@ async function pdfPages(file, onPage) {
 
 async function startManga() {
     const root = $('#ch-manga');
-    if (!manga.files.length) return toastr.warning('Choose a .cbz/.zip or some page images first.');
+    const pasted = root.find('.ch-m-text').val().trim();
+    if (!manga.files.length && !pasted) return toastr.warning('Choose a manga or story file, or write some text first.');
+    if (!manga.files.length && !root.find('.ch-m-title').val().trim()) return toastr.warning('Give it a title first.');
     const btn = root.find('.ch-m-start').prop('disabled', true);
     const status = root.find('.ch-m-upload');
     try {
         const ollamaUrl = ctx().textCompletionSettings?.server_urls?.ollama || 'http://127.0.0.1:11434';
         const res = await fetch(`${API}/create`, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({
-            title: root.find('.ch-m-title').val() || manga.files[0].name, model: root.find('.ch-m-model').val(), ollamaUrl,
+            title: root.find('.ch-m-title').val() || manga.files[0]?.name || 'Untitled', model: root.find('.ch-m-model').val(), ollamaUrl,
             target: root.find('.ch-m-target').val() || null,
             targetLabel: root.find('.ch-m-target option:selected').text() }) });
         if (!res.ok) throw new Error(await res.text());
         const { id } = await res.json();
-        const total = manga.files.reduce((n, f) => n + f.size, 0);
+        const files = [...manga.files];
+        if (pasted) files.push(new File([pasted], 'written.txt', { type: 'text/plain' }));
+        const total = files.reduce((n, f) => n + f.size, 0);
         let sent = 0;
-        for (const [fi, f] of manga.files.entries()) {
+        for (const [fi, f] of files.entries()) {
             if (/\.pdf$/i.test(f.name)) {
                 // page images named so the server keeps file order, then page order
                 await pdfPages(f, async (blob, n, of) => {
@@ -544,8 +572,8 @@ async function startManga() {
             sent += f.size;
         }
         await fetch(`${API}/start/${id}`, { method: 'POST', headers: ctx().getRequestHeaders() });
-        status.text(''); manga.files = []; root.find('.ch-drop-files').text(''); root.find('.ch-m-title').val(''); root.find('input[type=file]').val('');
-        toastr.success('Uploaded. Your PC is reading it now - you can keep chatting.');
+        status.text(''); manga.files = []; root.find('.ch-drop-files').text(''); root.find('.ch-m-title').val(''); root.find('.ch-m-text').val(''); root.find('input[type=file]').val('');
+        toastr.success('Added. Your PC is reading it now - you can keep chatting.');
         refreshJobs();
     } catch (e) {
         status.text('');
@@ -594,13 +622,134 @@ function fmtEta(job) {
     return m >= 60 ? `about ${Math.floor(m / 60)} h ${m % 60} min left` : `about ${m} min left`;
 }
 
+/* ---------------- Story memory ---------------- */
+// A short "story memory" per manga (storyline, characters, roles & duties...) written once by the Manga Library.
+// It is sent with every message of chats that have the manga attached, near the top of the prompt where it stays
+// the same from message to message. The manga's notes file is then left out of the per-message Data Bank search.
+
+const memoryCache = {};   // job id -> {updated, text}
+
+function memoryLine(j) {
+    const m = j.memory;
+    if (!m) return '<div class="ch-mem ch-mem-none"><i class="fa-solid fa-brain"></i> No story memory yet</div>';
+    if (m.status === 'queued') return '<div class="ch-mem"><i class="fa-solid fa-brain"></i> Story memory: waiting to be written…</div>';
+    if (m.status === 'writing') {
+        const left = m.tps ? Math.max(0, Math.round((1200 - (m.tokens || 0)) / m.tps / 60)) : null;
+        return `<div class="ch-mem"><i class="fa-solid fa-brain"></i> Writing story memory ${m.pct || 0}%${left !== null ? ` · about ${left || '<1'} min left` : ''}</div><div class="ch-bar"><i style="width:${m.pct || 0}%"></i></div>`;
+    }
+    if (m.status === 'done') return `<div class="ch-mem ch-mem-ok"><i class="fa-solid fa-brain"></i> Story memory ready${m.edited ? ' (edited by you)' : ''} - characters keep this in mind</div>`;
+    if (m.status === 'error') return `<div class="ch-mem ch-mem-err"><i class="fa-solid fa-triangle-exclamation"></i> Story memory failed: ${esc(m.error || '')}</div>`;
+    return '<div class="ch-mem ch-mem-none"><i class="fa-solid fa-brain"></i> Story memory stopped</div>';
+}
+
+/** Data Bank files the AI can see in the current chat (including ones switched off). */
+function currentAttachmentUrls() {
+    const c = ctx();
+    if (!c.chatId) return [];
+    const ext = c.extensionSettings;
+    const list = [...(ext.attachments || []), ...(c.chatMetadata?.attachments || [])];
+    const ch = !c.groupId && c.characterId !== undefined ? c.characters[c.characterId] : null;
+    if (ch) list.push(...(ext.character_attachments?.[ch.avatar] || []));
+    return list.map(a => a.url);
+}
+
+async function memoryText(job) {
+    const hit = memoryCache[job.id];
+    if (hit && hit.updated === job.memory.updated) return hit.text;
+    const res = await fetch(`${API}/memory/${job.id}`, { headers: ctx().getRequestHeaders() });
+    if (!res.ok) return null;
+    const { text } = await res.json();
+    memoryCache[job.id] = { updated: job.memory.updated, text };
+    return text;
+}
+
+let memorySyncing = Promise.resolve();
+function syncStoryMemory() {
+    memorySyncing = memorySyncing.then(doSyncStoryMemory).catch(e => console.warn('[companion-hub] story memory', e));
+    return memorySyncing;
+}
+
+async function doSyncStoryMemory() {
+    const c = ctx();
+    const s = settings();
+    const ext = c.extensionSettings;
+    const ready = manga.jobs.filter(j => j.status === 'done' && j.output && j.memory?.status === 'done');
+    s.memoryMuted ??= [];
+    ext.disabled_attachments ??= [];
+    let changed = false;
+    // Notes files that have a memory are left out of the per-message search (for every chat); undo it if the memory goes away.
+    for (const j of ready) {
+        if (!s.memoryMuted.includes(j.output.url)) { s.memoryMuted.push(j.output.url); changed = true; }
+        if (!ext.disabled_attachments.includes(j.output.url)) { ext.disabled_attachments.push(j.output.url); changed = true; }
+    }
+    if (manga.loaded) {
+        for (const url of [...s.memoryMuted]) {
+            if (ready.some(j => j.output.url === url)) continue;
+            s.memoryMuted = s.memoryMuted.filter(u => u !== url);
+            ext.disabled_attachments = ext.disabled_attachments.filter(u => u !== url);
+            changed = true;
+        }
+    }
+    if (changed) c.saveSettingsDebounced();
+
+    const urls = currentAttachmentUrls();
+    const mine = ready.filter(j => urls.includes(j.output.url)).sort((a, b) => a.id.localeCompare(b.id));
+    const parts = [];
+    for (const j of mine) { const t = await memoryText(j); if (t) parts.push(`### ${j.title}\n${t.trim()}`); }
+    const text = parts.length && s.enabled
+        ? '[Story memory - background knowledge for this roleplay. The characters remember these events and stay true to their personalities, ways of speaking, roles, rules and duties. Bring up earlier events naturally when they fit, in your own words; do not retell or quote this memory. When several stories or task lists are listed, combine them into one shared world: tasks, rules and duties apply to the characters they name (or to the current characters if none are named).]\n\n' + parts.join('\n\n')
+        : '';
+    // near the top of the prompt (after the main instructions), so it stays the same between messages
+    ctx().setExtensionPrompt('companion_hub_story_memory', text, 0, 0, false, 0);
+    $('#ch-story .ch-story-mem').html(mine.length
+        ? `<i class="fa-solid fa-brain"></i> Remembering: ${mine.map(j => esc(j.title)).join(', ')}`
+        : '');
+}
+
+async function openMemoryEditor(id) {
+    const job = manga.jobs.find(j => j.id === id);
+    if (!job) return;
+    let text = '';
+    try { text = await memoryText(job) || ''; } catch { /* ignore */ }
+    $('#ch-memedit').remove();
+    const box = $(`
+      <div id="ch-memedit" role="dialog" aria-label="Story memory">
+        <div class="ch-memedit-card">
+          <div class="ch-menu-head">Story memory <button class="ch-menu-close" data-x title="Close"><i class="fa-solid fa-xmark"></i></button></div>
+          <p class="ch-memedit-sub">${esc(job.title)} - the characters keep this in mind in every chat it is added to. Fix or add anything you like.</p>
+          <textarea class="text_pole" spellcheck="true"></textarea>
+          <div class="ch-memedit-foot"><span class="ch-memedit-count"></span>
+            <button class="menu_button" data-x>Cancel</button>
+            <button class="menu_button ch-save" data-save><i class="fa-solid fa-floppy-disk"></i> Save</button></div>
+        </div>
+      </div>`);
+    const ta = box.find('textarea').val(text);
+    const count = () => box.find('.ch-memedit-count').text(`about ${Math.round(ta.val().trim().split(/\s+/).filter(Boolean).length)} words`);
+    ta.on('input', count); count();
+    box.on('click', '[data-x]', () => box.remove());
+    box.on('click', (e) => { if (e.target === box[0]) box.remove(); });
+    box.on('click', '[data-save]', async () => {
+        const res = await fetch(`${API}/memory/${id}`, { method: 'POST', headers: ctx().getRequestHeaders(), body: JSON.stringify({ text: ta.val() }) });
+        if (!res.ok) return toastr.error(await res.text(), 'Story memory');
+        const { memory } = await res.json();
+        delete memoryCache[id];
+        job.memory = memory;
+        box.remove();
+        toastr.success('Saved. Characters will use it from the next message.', 'Story memory');
+        refreshJobs();
+    });
+    $('body').append(box);
+    ta.trigger('focus');
+}
+
 async function refreshJobs() {
     clearTimeout(manga.timer);
     let jobs = [];
     try {
         const res = await fetch(`${API}/jobs`, { headers: ctx().getRequestHeaders() });
         if (res.status === 404) { manga.available = false; }
-        else { manga.available = true; jobs = await res.json(); }
+        else if (res.ok) { manga.available = true; jobs = await res.json(); manga.loaded = true; }
+        else jobs = manga.jobs;
     } catch { /* offline */ }
     manga.jobs = jobs;
     for (const j of jobs) if (j.status === 'done' && !j.attached && j.output && attachFinished(j)) j.attached = true;
@@ -617,6 +766,7 @@ async function refreshJobs() {
           <div class="ch-job-top"><b>${esc(j.title)}</b><span class="ch-badge">${esc(label)}</span></div>
           <div class="ch-job-sub">${esc(who)} · ${j.total ? `${j.done}/${j.total} pages` : ''}${fmtEta(j) ? ` · ${esc(fmtEta(j))}` : ''}${j.error ? ` · ${esc(j.error)}` : ''}</div>
           ${busy || j.status === 'cancelled' ? `<div class="ch-bar"><i style="width:${pct}%"></i></div>` : ''}
+          ${j.status === 'done' ? memoryLine(j) : ''}
           <div class="ch-job-acts">
             ${j.status === 'done' ? `<a class="menu_button" href="/${esc(j.output.url)}" target="_blank" rel="noopener"><i class="fa-solid fa-file-lines"></i> View notes</a>` : ''}
             ${j.status === 'done' && ctx().getCurrentChatId?.() ? (inCurrentChat(j)
@@ -624,12 +774,16 @@ async function refreshJobs() {
                 : `<button class="menu_button" data-addchat="${esc(j.id)}"><i class="fa-solid fa-plus"></i> Add to this chat</button>`) : ''}
             ${pending ? '<span class="ch-wait"><i class="fa-regular fa-clock"></i> Added when you open that chat</span>' : ''}
             ${j.status === 'done' && j.attached && !String(j.target || '').startsWith('@chat:') ? '<span class="ch-ok"><i class="fa-solid fa-check"></i> In Data Bank</span>' : ''}
+            ${j.status === 'done' && j.memory?.status === 'done' ? `<button class="menu_button" data-memory="${esc(j.id)}"><i class="fa-solid fa-brain"></i> Story memory</button>` : ''}
+            ${j.status === 'done' && !['queued', 'writing'].includes(j.memory?.status) ? `<button class="menu_button" data-job-act="remember" data-id="${esc(j.id)}"><i class="fa-solid fa-rotate"></i> ${j.memory?.status === 'done' ? 'Rebuild memory' : 'Build memory'}</button>` : ''}
+            ${j.status === 'done' && ['queued', 'writing'].includes(j.memory?.status) ? `<button class="menu_button" data-job-act="cancel" data-id="${esc(j.id)}">Stop memory</button>` : ''}
             ${busy ? `<button class="menu_button" data-job-act="cancel" data-id="${esc(j.id)}">Cancel</button>` : ''}
             ${['cancelled', 'error'].includes(j.status) ? `<button class="menu_button" data-job-act="start" data-id="${esc(j.id)}">Resume</button>` : ''}
             ${!busy ? `<button class="menu_button" data-job-act="delete" data-id="${esc(j.id)}">Remove</button>` : ''}
           </div></div>`;
     }).join(''));
-    const active = jobs.some(j => ['queued', 'running', 'summarising'].includes(j.status));
+    syncStoryMemory();
+    const active = jobs.some(j => ['queued', 'running', 'summarising'].includes(j.status) || ['queued', 'writing'].includes(j.memory?.status));
     manga.timer = setTimeout(refreshJobs, $('body').hasClass('ch-manga-open') ? 4000 : (active ? 20000 : 120000));
 }
 
@@ -695,7 +849,7 @@ jQuery(async () => {
     registerCommand();
     applyEnabled();
 
-    eventSource.on(eventTypes.CHAT_CHANGED, () => { pushNext = false; renderPace(); });
+    eventSource.on(eventTypes.CHAT_CHANGED, () => { pushNext = false; renderPace(); syncStoryMemory(); });
     eventSource.on(eventTypes.MESSAGE_RECEIVED, () => { if (pushNext) { pushNext = false; renderPace(); } });
     eventSource.on(eventTypes.CHAT_CHANGED, () => { renderPortrait(); if (ctx().chatId) hideHome(); else renderTop(); setTimeout(refreshJobs, 500); });
     if (eventTypes.ONLINE_STATUS_CHANGED) eventSource.on(eventTypes.ONLINE_STATUS_CHANGED, renderStatus);
@@ -704,7 +858,7 @@ jQuery(async () => {
         if (ev) eventSource.on(ev, () => { if ($('body').hasClass('ch-home-open')) renderHome(); renderPortrait(); renderTop(); });
     }
     eventSource.on(eventTypes.APP_READY, () => {
-        applyBranding(); setTimeout(applyBranding, 1500); renderPace();
+        applyBranding(); setTimeout(applyBranding, 1500); renderPace(); enableChatMemory();
         applyEnabled();
         if (settings().enabled && settings().openHomeOnStart && !ctx().chatId) showHome();
         setTimeout(refreshJobs, 3000);
