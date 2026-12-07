@@ -165,7 +165,7 @@ function buildShell() {
       <header id="ch-topbar">
         <label class="ch-top-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="Search characters…" autocomplete="off"></label>
         <div class="ch-top-char" title="Current character"></div>
-        <button class="ch-story-btn" data-act="story" title="Story pace and reply speed"><i class="fa-solid fa-feather-pointed"></i><span class="ch-story-label">Story</span><i class="fa-solid fa-chevron-down ch-caret"></i></button>
+        <button class="ch-story-btn" data-act="story" title="Story pace"><i class="fa-solid fa-feather-pointed"></i><span class="ch-story-label">Story</span><i class="fa-solid fa-chevron-down ch-caret"></i></button>
         <button class="ch-status" data-act="connect" title="AI connection"><span class="ch-dot"></span><span class="ch-status-text"></span></button>
         <button class="ch-settings-btn" data-act="menu" title="Settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
       </header>
