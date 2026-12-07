@@ -167,17 +167,41 @@ function buildShell() {
       <header id="ch-topbar">
         <label class="ch-top-search"><i class="fa-solid fa-magnifying-glass"></i><input type="search" placeholder="Search characters…" autocomplete="off"></label>
         <div class="ch-top-char" title="Current character"></div>
-        <button class="ch-story-btn" data-act="story" title="Story pace"><i class="fa-solid fa-feather-pointed"></i><span class="ch-story-label">Story</span><i class="fa-solid fa-chevron-down ch-caret"></i></button>
+        <button class="ch-story-btn" data-act="story" title="Story pace and tasks"><i class="fa-solid fa-feather-pointed"></i><span class="ch-story-label">Story</span><i class="fa-solid fa-chevron-down ch-caret"></i></button>
         <button class="ch-status" data-act="connect" title="AI connection"><span class="ch-dot"></span><span class="ch-status-text"></span></button>
         <button class="ch-settings-btn" data-act="menu" title="Settings"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
       </header>
       <div id="ch-story" role="dialog" aria-label="Story settings">
-        <div class="ch-menu-head">Story pace <small>this chat</small><button class="ch-menu-close" data-act="story-close" title="Close"><i class="fa-solid fa-xmark"></i></button></div>
+        <div class="ch-story-tabs">
+          <button class="ch-tab active" data-tab="pace"><i class="fa-solid fa-feather-pointed"></i> Pace</button>
+          <button class="ch-tab" data-tab="tasks"><i class="fa-solid fa-list-check"></i> Tasks <span class="ch-task-count"></span></button>
+          <button class="ch-menu-close" data-act="story-close" title="Close"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="ch-tabpane" data-pane="pace">
+        <div class="ch-menu-head">Story pace <small>this chat</small></div>
         <div class="ch-pace-list">
           ${Object.entries(PACES).map(([k, p]) => `<button class="ch-pace" data-pace="${k}"><i class="fa-solid ${p.icon}"></i><span><b>${p.label}</b><small>${p.hint}</small></span></button>`).join('')}
         </div>
         <div class="ch-story-mem"></div>
         <button class="ch-push" data-act="push"><i class="fa-solid fa-forward"></i><span><b>Move the story on</b><small>Next reply brings a new event or twist</small></span></button>
+        </div>
+        <div class="ch-tabpane" data-pane="tasks" hidden>
+          <div class="ch-menu-head">Tasks <small>this chat</small></div>
+          <label class="ch-task-toggle"><input type="checkbox" class="ch-task-give"> The character can give me tasks</label>
+          <div class="ch-task-list"></div>
+          <form class="ch-task-add">
+            <input type="text" class="text_pole ch-task-text" maxlength="200" placeholder="Add a task…">
+            <select class="text_pole ch-task-freq"><option value="once">Once</option><option value="daily">Daily</option><option value="weekly">Weekly</option></select>
+            <button class="menu_button ch-save" type="submit" title="Add task"><i class="fa-solid fa-plus"></i></button>
+          </form>
+          <div class="ch-menu-head ch-sub">Rules <small>always followed</small></div>
+          <div class="ch-rule-list"></div>
+          <form class="ch-rule-add">
+            <input type="text" class="text_pole ch-rule-text" maxlength="200" placeholder="Add a rule…">
+            <button class="menu_button ch-save" type="submit" title="Add rule"><i class="fa-solid fa-plus"></i></button>
+          </form>
+          <p class="ch-task-help">Tick a task when you've done it, or <i class="fa-solid fa-xmark"></i> if you didn't - the character reacts in the next reply. Daily and weekly tasks come back by themselves.</p>
+        </div>
       </div>
       <div id="ch-menu" role="menu" aria-label="Settings">
         <div class="ch-menu-head">Settings <button class="ch-menu-close" data-act="menu-close" title="Close"><i class="fa-solid fa-xmark"></i></button></div>
@@ -188,6 +212,12 @@ function buildShell() {
     $(document).on('click', '#ch-topbar [data-act], #ch-menu [data-act]', onAction);
     $(document).on('click', '#ch-story .ch-pace', function () { setPace($(this).data('pace')); });
     $(document).on('click', '#ch-story [data-act]', onAction);
+    $(document).on('click', '#ch-story .ch-tab', function () { showStoryTab($(this).data('tab')); });
+    $(document).on('submit', '#ch-story .ch-task-add', function (e) { e.preventDefault(); addTask($(this).find('.ch-task-text').val(), $(this).find('.ch-task-freq').val(), 'you'); $(this).find('.ch-task-text').val(''); $(this).find('.ch-task-freq').val('once'); });
+    $(document).on('submit', '#ch-story .ch-rule-add', function (e) { e.preventDefault(); addRule($(this).find('.ch-rule-text').val()); $(this).find('.ch-rule-text').val(''); });
+    $(document).on('click', '#ch-story [data-task]', function () { taskAction($(this).data('task'), $(this).data('do')); });
+    $(document).on('click', '#ch-story [data-rule]', function () { removeRule(Number($(this).data('rule'))); });
+    $(document).on('change', '#ch-story .ch-task-give', function () { const b = board(); if (!b) return; b.give = this.checked; saveBoard(); });
     $(document).on('click', '#ch-menu .ch-menu-item', function () {
         const d = $(this).data('drawer');
         if (d === '@manga') { closeMenu(); showManga(); } else openDrawer(d);
@@ -334,7 +364,7 @@ async function onAction(e) {
     e.preventDefault();
     const act = $(e.currentTarget).data('act');
     switch (act) {
-        case 'story': closeMenu(); renderPace(); $('body').toggleClass('ch-story-open'); break;
+        case 'story': closeMenu(); renderPace(); renderTasks(); $('body').toggleClass('ch-story-open'); break;
         case 'story-close': $('body').removeClass('ch-story-open'); break;
         case 'push': togglePush(); break;
         case 'home': state.filter = 'all'; closeDrawers(); showHome(); break;
@@ -414,6 +444,157 @@ function togglePush() {
     if (pushNext) toastr.info('The next reply will move the story on. Send a message (or press the reply arrow) to continue.', 'Story push ready');
 }
 
+
+/* ---------------- Tasks & guidance ---------------- */
+// Per chat (chat metadata): tasks the character gives or you add, standing rules, and what changed since the last
+// reply. Sent a little above the latest message so the character checks in, praises or reacts. The character can
+// hand out new tasks by writing [Task: ... | once/daily/weekly]; those lines become task cards.
+
+const TASK_TAG = /\[\s*task\s*:\s*([^\]|]{2,200}?)\s*(?:\|\s*(once|daily|weekly)\s*)?\]/gi;
+const dayKey = (t = Date.now()) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+const weekKey = (t = Date.now()) => { const d = new Date(t); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return dayKey(d.getTime()); };
+const periodKey = (task, t) => (task.freq === 'daily' ? dayKey(t) : task.freq === 'weekly' ? weekKey(t) : 'once');
+
+function board() {
+    const c = ctx();
+    if (!c.chatId) return null;
+    c.chatMetadata.ch_tasks ??= { tasks: [], rules: [], give: true, news: [] };
+    const b = c.chatMetadata.ch_tasks;
+    b.tasks ??= []; b.rules ??= []; b.news ??= [];
+    return b;
+}
+
+function saveBoard() { ctx().saveMetadataDebounced(); renderTasks(); }
+
+/** New day / week: repeating tasks that were done come back; ones left open count as missed. */
+function rollTasks(b) {
+    let changed = false;
+    for (const t of b.tasks) {
+        if (t.freq === 'once') continue;
+        const now = periodKey(t);
+        if (!t.period) { t.period = now; changed = true; continue; }
+        if (t.period === now) continue;
+        if (t.status === 'open') { t.missed = (t.missed || 0) + 1; b.news.push(`"${t.text}" (${t.freq}) was not done last ${t.freq === 'daily' ? 'day' : 'week'}`); }
+        t.status = 'open'; t.period = now; changed = true;
+    }
+    return changed;
+}
+
+function addTask(text, freq = 'once', by = 'you') {
+    const b = board();
+    text = String(text || '').trim();
+    if (!b) return toastr.info('Open a chat first.');
+    if (!text) return;
+    if (b.tasks.some(t => t.status === 'open' && t.text.toLowerCase() === text.toLowerCase())) return;
+    const t = { id: Math.random().toString(36).slice(2, 9), text, freq, by, status: 'open', created: Date.now(), done: 0, missed: 0 };
+    t.period = periodKey(t);
+    b.tasks.push(t);
+    if (by === 'you') b.news.push(`{{user}} added a task: "${text}" (${freq})`);
+    saveBoard();
+}
+
+function taskAction(id, act) {
+    const b = board(); if (!b) return;
+    const t = b.tasks.find(x => x.id === id); if (!t) return;
+    if (act === 'done' && t.status !== 'done') { t.status = 'done'; t.done = (t.done || 0) + 1; t.doneAt = Date.now(); b.news.push(`{{user}} completed: "${t.text}"`); }
+    else if (act === 'missed' && t.status === 'open') { t.status = 'missed'; t.missed = (t.missed || 0) + 1; b.news.push(`{{user}} did NOT do: "${t.text}"`); }
+    else if (act === 'undo') { t.status = 'open'; }
+    else if (act === 'remove') { b.tasks = b.tasks.filter(x => x.id !== id); }
+    saveBoard();
+}
+
+function addRule(text) {
+    const b = board(); text = String(text || '').trim();
+    if (!b) return toastr.info('Open a chat first.');
+    if (!text || b.rules.includes(text)) return;
+    b.rules.push(text); b.news.push(`New rule: "${text}"`); saveBoard();
+}
+function removeRule(i) { const b = board(); if (!b) return; b.rules.splice(i, 1); saveBoard(); }
+
+function taskPrompt(b) {
+    if (!b || !settings().enabled) return '';
+    const open = b.tasks.filter(t => t.status === 'open');
+    const done = b.tasks.filter(t => t.status === 'done');
+    const missed = b.tasks.filter(t => t.status === 'missed');
+    if (!b.tasks.length && !b.rules.length && !b.give) return '';
+    const fmt = (t) => `- ${t.text} (${t.freq}${t.by === 'char' ? ', given by {{char}}' : ''}${t.done ? `, done ${t.done}x` : ''}${t.missed ? `, missed ${t.missed}x` : ''})`;
+    const lines = ['[Tasks & rules for {{user}} in this roleplay.'];
+    if (open.length) lines.push('Open tasks:', ...open.map(fmt));
+    if (done.length) lines.push('Completed (this period):', ...done.map(fmt));
+    if (missed.length) lines.push('Not done:', ...missed.map(fmt));
+    if (b.rules.length) lines.push('Standing rules {{user}} must follow:', ...b.rules.map(r => `- ${r}`));
+    if (b.news.length) lines.push('Since the last reply:', ...b.news.slice(-6).map(n => `- ${n}`), 'React to this in character (praise, approval, disappointment or a fitting consequence).');
+    lines.push('Keep these in mind and check in on them naturally when it fits; do not list them all every time.');
+    if (b.give) lines.push(`You may give {{user}} a new task when it fits the story (at most one per reply${open.length >= 5 ? '; there are already many open tasks, so prefer following up on those' : ''}). Put each new task on its own line exactly like: [Task: short description | once] (or daily / weekly).`);
+    lines.push(']');
+    return lines.join('\n');
+}
+
+function applyTaskPrompt() {
+    const c = ctx();
+    const text = c.chatId ? taskPrompt(board()) : '';
+    c.setExtensionPrompt('companion_hub_tasks', text, 1, 2, false, 0);   // in chat, 2 messages up
+}
+
+function renderTasks() {
+    const c = ctx();
+    const b = c.chatId ? board() : null;
+    if (b && rollTasks(b)) c.saveMetadataDebounced();
+    applyTaskPrompt();
+    const open = b ? b.tasks.filter(t => t.status === 'open').length : 0;
+    $('#ch-story .ch-task-count, #ch-topbar .ch-task-badge').text(open || '');
+    if (!$('#ch-topbar .ch-task-badge').length) $('#ch-topbar .ch-story-btn').append('<span class="ch-task-badge"></span>');
+    $('#ch-topbar .ch-task-badge').text(open || '');
+    const pane = $('#ch-story [data-pane=tasks]');
+    if (!b) { pane.find('.ch-task-list').html('<div class="ch-task-empty">Open a chat to see its tasks.</div>'); pane.find('.ch-rule-list').html(''); return; }
+    pane.find('.ch-task-give').prop('checked', b.give !== false);
+    const order = { open: 0, missed: 1, done: 2 };
+    const tasks = [...b.tasks].sort((x, y) => order[x.status] - order[y.status] || x.created - y.created);
+    pane.find('.ch-task-list').html(tasks.length ? tasks.map(t => `
+      <div class="ch-task ch-task-${t.status}">
+        <button class="ch-task-check" data-task="${t.id}" data-do="${t.status === 'open' ? 'done' : 'undo'}" title="${t.status === 'open' ? 'Mark done' : 'Back to open'}">
+          <i class="fa-${t.status === 'done' ? 'solid fa-circle-check' : t.status === 'missed' ? 'solid fa-circle-xmark' : 'regular fa-circle'}"></i></button>
+        <span class="ch-task-body"><span class="ch-task-txt">${esc(t.text)}</span>
+          <small>${t.freq === 'once' ? 'One-off' : t.freq === 'daily' ? 'Daily' : 'Weekly'}${t.by === 'char' ? ' · from the character' : ''}${t.done ? ` · done ${t.done}x` : ''}${t.missed ? ` · missed ${t.missed}x` : ''}</small></span>
+        ${t.status === 'open' ? `<button class="ch-task-x" data-task="${t.id}" data-do="missed" title="I didn't do it"><i class="fa-solid fa-xmark"></i></button>` : ''}
+        <button class="ch-task-x" data-task="${t.id}" data-do="remove" title="Remove"><i class="fa-regular fa-trash-can"></i></button>
+      </div>`).join('') : '<div class="ch-task-empty">No tasks yet. Add one below, or let the character give you some.</div>');
+    pane.find('.ch-rule-list').html(b.rules.map((r, i) => `<div class="ch-rule"><i class="fa-solid fa-scroll"></i><span>${esc(r)}</span><button class="ch-task-x" data-rule="${i}" title="Remove"><i class="fa-regular fa-trash-can"></i></button></div>`).join(''));
+}
+
+function showStoryTab(tab) {
+    $('#ch-story .ch-tab').each(function () { $(this).toggleClass('active', $(this).data('tab') === tab); });
+    $('#ch-story .ch-tabpane').each(function () { this.hidden = $(this).data('pane') !== tab; });
+    if (tab === 'tasks') renderTasks();
+}
+
+/** After each character reply: turn [Task: ...] lines into task cards, and clear the "since last reply" notes. */
+function onReplyForTasks(id) {
+    const c = ctx();
+    const b = c.chatId ? board() : null;
+    if (!b) return;
+    const msg = c.chat[Number(id)];
+    let changed = b.news.length > 0;
+    b.news = [];
+    if (msg && !msg.is_user && typeof msg.mes === 'string' && TASK_TAG.test(msg.mes)) {
+        TASK_TAG.lastIndex = 0;
+        const found = [...msg.mes.matchAll(TASK_TAG)];
+        msg.mes = msg.mes.replace(TASK_TAG, (_, text, freq) => `📋 *New task${freq && freq.toLowerCase() !== 'once' ? ` (${freq.toLowerCase()})` : ''}: ${text.trim()}*`);
+        if (Array.isArray(msg.swipes) && msg.swipe_id !== undefined) msg.swipes[msg.swipe_id] = msg.mes;
+        for (const [, text, freq] of found) {
+            const t = text.trim();
+            if (b.tasks.some(x => x.status === 'open' && x.text.toLowerCase() === t.toLowerCase())) continue;
+            const task = { id: Math.random().toString(36).slice(2, 9), text: t, freq: (freq || 'once').toLowerCase(), by: 'char', status: 'open', created: Date.now(), done: 0, missed: 0 };
+            task.period = periodKey(task);
+            b.tasks.push(task);
+        }
+        try { c.updateMessageBlock(Number(id), msg); } catch { /* not rendered yet */ }
+        c.saveChat();
+        toastr.info(found.map(f => f[1].trim()).join(' · '), found.length > 1 ? 'New tasks' : 'New task');
+        changed = true;
+    }
+    if (changed) saveBoard();
+}
 
 /* ---------------- Manga Library ---------------- */
 
@@ -791,7 +972,7 @@ async function refreshJobs() {
 
 function applyEnabled() {
     const s = settings();
-    applyPacePrompt();
+    applyPacePrompt(); applyTaskPrompt();
     $('body').toggleClass('ch-enabled', s.enabled).toggleClass('ch-tidy-top', s.enabled && s.tidyTop).toggleClass('ch-collapsed', Boolean(s.collapsed)).toggleClass('ch-unified', s.enabled && s.unified !== false);
     if (!s.enabled) { $('body').removeClass('ch-home-open ch-has-portrait ch-menu-open ch-story-open ch-unified'); return; }
     renderPortrait();
@@ -849,8 +1030,8 @@ jQuery(async () => {
     registerCommand();
     applyEnabled();
 
-    eventSource.on(eventTypes.CHAT_CHANGED, () => { pushNext = false; renderPace(); syncStoryMemory(); });
-    eventSource.on(eventTypes.MESSAGE_RECEIVED, () => { if (pushNext) { pushNext = false; renderPace(); } });
+    eventSource.on(eventTypes.CHAT_CHANGED, () => { pushNext = false; renderPace(); syncStoryMemory(); renderTasks(); });
+    eventSource.on(eventTypes.MESSAGE_RECEIVED, (id) => { if (pushNext) { pushNext = false; renderPace(); } onReplyForTasks(id); });
     eventSource.on(eventTypes.CHAT_CHANGED, () => { renderPortrait(); if (ctx().chatId) hideHome(); else renderTop(); setTimeout(refreshJobs, 500); });
     if (eventTypes.ONLINE_STATUS_CHANGED) eventSource.on(eventTypes.ONLINE_STATUS_CHANGED, renderStatus);
     setInterval(renderStatus, 3000);
